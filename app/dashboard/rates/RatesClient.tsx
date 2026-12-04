@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import type { RateItemRow, RateKind } from "@/lib/types";
 import { useOrgSettings } from "@/lib/OrgSettingsContext";
 import { currencySymbol, formatMoney, convertedDisplay, REGION_BY_CURRENCY } from "@/lib/units";
+import RateImportDialog from "./RateImportDialog";
 
 const SECTIONS: { key: RateKind; title: string; defaultUnit: string }[] = [
   { key: "labour", title: "Labour", defaultUnit: "hour" },
@@ -41,6 +42,7 @@ export default function RatesClient({
   const region = REGION_BY_CURRENCY[currency] || "";
 
   const [searchQuery, setSearchQuery] = useState("");
+  const [showImport, setShowImport] = useState(false);
 
   function update(id: string, patch: Partial<RateItemRow>) {
     setRates((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
@@ -90,13 +92,27 @@ export default function RatesClient({
           <h2>Rate Library</h2>
           <div className="meta">Shared across every project in your workspace.</div>
         </div>
+        <button className="btn btn-primary btn-sm" onClick={() => setShowImport(true)}>
+          Import from Excel / CSV
+        </button>
       </div>
+
+      {showImport && (
+        <RateImportDialog
+          orgId={orgId}
+          rates={rates}
+          setRates={setRates}
+          currency={currency}
+          onClose={() => setShowImport(false)}
+        />
+      )}
 
       <div className="note">
         <span>⚠</span>
         <span>
           <b>Indicative placeholders.</b> Edit every rate below to match your real supplier
-          quotes, labour agreements, and plant hire / equipment rental agreements.
+          quotes, labour agreements, and plant hire / equipment rental agreements, or use{" "}
+          <b>Import from Excel / CSV</b> to bring in the rates you already keep in a spreadsheet.
         </span>
       </div>
 

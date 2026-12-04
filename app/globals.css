@@ -475,6 +475,15 @@ td input[type="number"] { text-align: right; }
 .landing-band h2 { font-size: clamp(22px, 3vw, 30px); color: var(--rail-text); margin-bottom: 10px; }
 .landing-band p { font-size: 14px; color: var(--rail-text-dim); max-width: 480px; margin: 0 auto 22px; }
 .landing-band .btn-primary { padding: 11px 22px; font-size: 14px; }
+.landing-band .btn:not(.btn-primary) { padding: 11px 22px; font-size: 14px; background: transparent; color: var(--rail-text); border-color: var(--rail-text-dim); }
+
+.home-facts {
+  max-width: 1080px; margin: 0 auto; padding: 0 24px 72px;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px;
+}
+.home-fact { border-left: 3px solid var(--accent); padding: 4px 0 4px 16px; }
+.home-fact h3 { font-size: 16px; color: var(--ink); margin-bottom: 6px; }
+.home-fact p { font-size: 13px; line-height: 1.6; color: var(--ink-soft); margin: 0; }
 
 .landing-foot {
   display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px;

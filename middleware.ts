@@ -23,6 +23,7 @@ const MARKETING_PAGES = [
   "/pricing",
   "/privacy",
   "/terms",
+  "/try",
 ];
 
 function firstTouchSource(request: NextRequest): string | null {

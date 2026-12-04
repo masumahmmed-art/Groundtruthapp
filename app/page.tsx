@@ -8,7 +8,7 @@ import { SiteFooterLinks } from "@/lib/SitePageShell";
 export const metadata: Metadata = {
   title: "Ground Truth Estimator — Cost Estimating & Cost Control for Civil Infrastructure",
   description:
-    "Cost estimating and cost control for civil infrastructure — real rates, actual costs, and earned value in one place. Free during early access.",
+    "Cost estimating and cost control software for Australian civil contractors — first-principles rates, drawing takeoff, risk-priced contingency and earned value in one place. Try it free, no sign-up.",
   // Fixes "Duplicate without user-selected canonical" in Search Console
   // (apex domain and www both serve this page; www is the real one).
   alternates: { canonical: "/" },
@@ -43,7 +43,7 @@ const structuredData = {
   offers: {
     "@type": "Offer",
     price: "0",
-    priceCurrency: "USD",
+    priceCurrency: "AUD",
     description: "Free during early access",
   },
 };
@@ -81,7 +81,7 @@ export default async function RootPage() {
       <section className="home-hero">
         <div className="home-hero-inner">
           <div className="home-hero-copy">
-            <p className="home-hero-eyebrow">For civil contractors &amp; quantity surveyors</p>
+            <p className="home-hero-eyebrow">Built in Australia for civil contractors &amp; quantity surveyors</p>
             <h1>
               Build estimates from the ground up — not from a <span className="nowrap">gut-feel</span>{" "}
               <span className="nowrap">per-metre</span> rate.
@@ -92,19 +92,18 @@ export default async function RootPage() {
               risk register, then carry through to actual cost and earned value once work starts.
             </p>
             <div className="home-hero-cta">
-              <Link href="/signup" className="btn btn-primary">
+              <Link href="/try" className="btn btn-primary">
+                Try it now — no sign-up
+              </Link>
+              <Link href="/signup" className="btn">
                 Create your workspace
               </Link>
-              <a href="#features" className="btn">
-                See how it works
-              </a>
             </div>
             <p className="home-hero-fineprint">
-              Free during early access · No credit card required · One workspace per company, never
-              visible outside your organisation
+              Opens a working sample civil project in seconds · Free during early access · No credit card
             </p>
             <p className="home-hero-links">
-              <Link href="/methvin-alternative">Compare with Methvin →</Link>
+              <Link href="/methvin-alternative">Switching from Methvin? See how it compares →</Link>
               <a href="/GroundTruthEstimatorUserGuide.pdf">Read the user guide (PDF) →</a>
             </p>
           </div>
@@ -147,9 +146,9 @@ export default async function RootPage() {
           </span>
           <h3>Your own rates, reused everywhere</h3>
           <p>
-            Build a labour, plant, and material rate library once. Every new project
-            draws from the same source, so estimates stay consistent as your
-            business&apos;s real costs change.
+            Import the rates you already keep in Excel, or start from a library of typical
+            Australian civil rates. Every project draws from the same source, so estimates stay
+            consistent as your real costs change.
           </p>
         </div>
 
@@ -195,7 +194,8 @@ export default async function RootPage() {
           <h3>See where the number comes from</h3>
           <p>
             A stacked breakdown of labour, plant, material, and markup for every
-            project, so you can explain and defend a price at a glance.
+            project, so you can explain and defend a price at a glance, then export a priced
+            Bill of Quantities to Excel for your tender.
           </p>
         </div>
 
@@ -239,15 +239,48 @@ export default async function RootPage() {
         </div>
       </section>
 
+      <section className="home-facts" aria-label="Good to know">
+        <div className="home-fact">
+          <h3>Made for Australian civil work</h3>
+          <p>
+            Prices in AUD with GST, metric units, ABN-checked supplier register, and a starter library of
+            typical civil labour, plant and material rates, ready for state road authority and council
+            tenders. Other currencies and imperial units are available too.
+          </p>
+        </div>
+        <div className="home-fact">
+          <h3>What &ldquo;early access&rdquo; means</h3>
+          <p>
+            Every feature is free while the product is shaped by its first users, with no credit card.
+            Paid plans will come later, mainly for high-volume AI invoice reading. Nothing is ever charged
+            without notice, and early-access workspaces keep everything they&apos;ve built.{" "}
+            <Link href="/pricing">Pricing details</Link>
+          </p>
+        </div>
+        <div className="home-fact">
+          <h3>Your data stays yours</h3>
+          <p>
+            One private workspace per company, never visible to anyone outside your organisation. Data is
+            stored on Supabase servers in Singapore. Drawings stay on your own computer. Export your
+            estimates to Excel any time. <Link href="/privacy">Privacy policy</Link>
+          </p>
+        </div>
+      </section>
+
       <section className="landing-band">
-        <h2>One account per company.</h2>
+        <h2>See it on a real project first.</h2>
         <p>
-          Set up your workspace, bring in your rates, and start estimating your next
-          project with numbers you can actually defend.
+          Open the sample civil project, change the rates and risks, and watch the price move.
+          When you&apos;re ready, bring in your own rates and estimate your next tender.
         </p>
-        <Link href="/signup" className="btn btn-primary">
-          Start estimating
-        </Link>
+        <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
+          <Link href="/try" className="btn btn-primary">
+            Try it now — no sign-up
+          </Link>
+          <Link href="/signup" className="btn">
+            Create your workspace
+          </Link>
+        </div>
       </section>
 
       <nav className="landing-foot-links" aria-label="Learn more">
