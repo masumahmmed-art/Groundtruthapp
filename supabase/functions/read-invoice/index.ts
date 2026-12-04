@@ -96,6 +96,20 @@ Deno.serve(async (req: Request) => {
   });
   const serviceDb = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
+  // Guest (anonymous "try it") workspaces can't use AI reading: it costs real
+  // money per read, and a guest account is free to create. Saving the
+  // workspace (adding an email) turns it on.
+  const { data: authData } = await userDb.auth.getUser();
+  if (authData?.user?.is_anonymous) {
+    return json(
+      {
+        error: "guest",
+        message: "Automatic invoice reading is available once you save your workspace (it's free). For now, enter the details from the invoice yourself.",
+      },
+      403,
+    );
+  }
+
   let invoiceId = "";
   try {
     invoiceId = String((await req.json())?.invoice_id ?? "");

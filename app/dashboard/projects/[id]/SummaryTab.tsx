@@ -268,18 +268,108 @@ export default function SummaryTab({
     [rates, items, markups, risks, riskRange.high]
   );
 
+  function directUnitRate(it: LineItemRow): number {
+    return it.rate_mode === "flat"
+      ? it.flat_rate || 0
+      : (it.labour.concat(it.plant, it.material, it.subcontract || []) as any[]).reduce((sum, c) => {
+          const r = rates.find((rr) => rr.id === c.ref);
+          return sum + (r ? c.perUnit * r.rate : 0);
+        }, 0);
+  }
+
+  // Tender-ready priced Bill of Quantities as an Excel workbook.
+  //   Sheet 1 "Tender BoQ": every item's rate is "all-in" — direct cost
+  //     uplifted by the same factor that takes direct cost to the ex-tax
+  //     contract price (preliminaries, risk, contingency, overhead, margin
+  //     spread pro rata), which is how a priced schedule is normally
+  //     submitted. Sums to the subtotal ex tax; tax and contract price below.
+  //   Sheet 2 "Cost build-up": direct-cost rates and the full cascade, for
+  //     internal review — not for the client.
+  async function exportXlsx() {
+    const XLSX = await import("xlsx");
+    const factor = build.direct > 0 ? build.s3 / build.direct : 1;
+    const round2 = (n: number) => Math.round(n * 100) / 100;
+
+    const boq: (string | number)[][] = [
+      [project.name],
+      ["Priced Bill of Quantities"],
+      [`Rates are all-in (${currency}, excluding tax) and include preliminaries, risk, contingency, overhead and margin.`],
+      [],
+      ["Item", "Description", "Unit", "Quantity", `Rate (${currency})`, `Amount (${currency})`],
+    ];
+    const internal: (string | number)[][] = [
+      [project.name],
+      ["Cost build-up (internal, direct cost rates)"],
+      [],
+      ["Item", "Description", "Unit", "Quantity", `Direct rate (${currency})`, `Direct cost (${currency})`],
+    ];
+
+    let boqTotal = 0;
+    categories.forEach((cat, ci) => {
+      const catItems = items.filter((i) => i.category_id === cat.id);
+      if (!catItems.length) return;
+      boq.push([`${ci + 1}`, cat.name.toUpperCase()]);
+      internal.push([`${ci + 1}`, cat.name.toUpperCase()]);
+      let catBoq = 0;
+      let catDirect = 0;
+      catItems.forEach((it, ii) => {
+        const direct = directUnitRate(it);
+        const allIn = round2(direct * factor);
+        const amount = round2(allIn * (it.qty || 0));
+        catBoq += amount;
+        catDirect += direct * (it.qty || 0);
+        boq.push([`${ci + 1}.${ii + 1}`, it.description, it.unit, it.qty || 0, allIn, amount]);
+        internal.push([`${ci + 1}.${ii + 1}`, it.description, it.unit, it.qty || 0, round2(direct), round2(direct * (it.qty || 0))]);
+      });
+      boqTotal += catBoq;
+      boq.push(["", `Subtotal — ${cat.name}`, "", "", "", round2(catBoq)]);
+      internal.push(["", `Subtotal — ${cat.name}`, "", "", "", round2(catDirect)]);
+      boq.push([]);
+      internal.push([]);
+    });
+
+    boq.push(["", "TOTAL (excluding tax)", "", "", "", round2(boqTotal)]);
+    boq.push(["", "Tax (GST)", "", "", "", round2(build.gst)]);
+    boq.push(["", "CONTRACT PRICE (including tax)", "", "", "", round2(boqTotal + build.gst)]);
+    if (Math.abs(boqTotal - build.s3) > 1) {
+      boq.push([]);
+      boq.push(["", "Note: rates are rounded to the cent, so the total can differ slightly from the estimate summary."]);
+    }
+
+    internal.push(["", "Direct cost", "", "", "", round2(build.direct)]);
+    internal.push(["", "Preliminaries / indirect job costs", "", "", "", round2(build.prelim)]);
+    internal.push(["", "Risk allowance (from register)", "", "", "", round2(build.risk)]);
+    internal.push(["", "Contingency", "", "", "", round2(build.cont)]);
+    internal.push(["", "Overhead", "", "", "", round2(build.overhead)]);
+    internal.push(["", "Margin", "", "", "", round2(build.margin)]);
+    internal.push(["", "Subtotal (excluding tax)", "", "", "", round2(build.s3)]);
+    internal.push(["", "Tax (GST)", "", "", "", round2(build.gst)]);
+    internal.push(["", "Contract price", "", "", "", round2(build.contractPrice)]);
+
+    const wb = XLSX.utils.book_new();
+    const widths = [{ wch: 8 }, { wch: 60 }, { wch: 8 }, { wch: 12 }, { wch: 16 }, { wch: 18 }];
+    const ws1 = XLSX.utils.aoa_to_sheet(boq);
+    ws1["!cols"] = widths;
+    const ws2 = XLSX.utils.aoa_to_sheet(internal);
+    ws2["!cols"] = widths;
+    for (const ws of [ws1, ws2]) {
+      for (const addr of Object.keys(ws)) {
+        if (addr.startsWith("!")) continue;
+        const col = addr.replace(/[0-9]/g, "");
+        if ((col === "E" || col === "F") && typeof ws[addr].v === "number") ws[addr].z = "#,##0.00";
+      }
+    }
+    XLSX.utils.book_append_sheet(wb, ws1, "Tender BoQ");
+    XLSX.utils.book_append_sheet(wb, ws2, "Cost build-up");
+    XLSX.writeFile(wb, `${project.name.replace(/[^a-z0-9]+/gi, "_")}_BoQ.xlsx`);
+  }
+
   function exportCsv() {
     const header = ["Category", "Description", "Unit", "Quantity", `Unit Rate (${currency})`, `Line Total (${currency})`];
     const rows: string[][] = [];
     categories.forEach((cat) => {
       items.filter((i) => i.category_id === cat.id).forEach((it) => {
-        const unitRate =
-          it.rate_mode === "flat"
-            ? it.flat_rate || 0
-            : (it.labour.concat(it.plant, it.material, it.subcontract || []) as any[]).reduce((sum, c) => {
-                const r = rates.find((rr) => rr.id === c.ref);
-                return sum + (r ? c.perUnit * r.rate : 0);
-              }, 0);
+        const unitRate = directUnitRate(it);
         rows.push([cat.name, it.description, it.unit, String(it.qty), unitRate.toFixed(2), (unitRate * it.qty).toFixed(2)]);
       });
     });
@@ -1015,6 +1105,7 @@ export default function SummaryTab({
 
       <div className="section no-print" style={{ display: "flex", gap: 10 }}>
         <button className="btn btn-primary" onClick={() => window.print()}>Print / Save PDF</button>
+        <button className="btn" onClick={exportXlsx}>Export priced BoQ (Excel)</button>
         <button className="btn" onClick={exportCsv}>Export line items (CSV)</button>
       </div>
     </div>
