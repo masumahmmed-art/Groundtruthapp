@@ -139,6 +139,24 @@ export default async function RootPage() {
         <p className="home-hero-note">Screens from a sample project — illustrative figures only.</p>
       </section>
 
+      <section className="home-video" id="demo" aria-labelledby="demo-title">
+        <h2 id="demo-title">See how it works in 50 seconds</h2>
+        <video
+          className="home-video-player"
+          src="/gte-demo.mp4"
+          poster="/gte-demo-poster.jpg"
+          controls
+          muted
+          playsInline
+          preload="none"
+          width={1280}
+          height={720}
+        >
+          A short walkthrough: build a rate from crews and plant, price the risks, roll up to a contract price, then track
+          earned value on site.
+        </video>
+      </section>
+
       <section className="landing-features" id="features">
         <div className="feature-card" style={{ borderTopColor: "var(--cat-earth)" }}>
           <span className="feature-tag" style={{ color: "var(--cat-earth)" }}>
