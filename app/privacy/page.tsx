@@ -18,7 +18,7 @@ export default function PrivacyPage() {
       eyebrow="Privacy"
       title="Privacy policy"
       lead="What Ground Truth Estimator collects, why, where it's kept, and who it's shared with."
-      updated="17 October 2026"
+      updated="6 December 2026"
     >
       <h2>Who we are</h2>
       <p>
@@ -49,7 +49,9 @@ export default function PrivacyPage() {
         </li>
         <li>
           <strong>Usage information:</strong> pages visited, device and browser type, and how you arrived at the
-          site, collected through Google Analytics and our own cookie (below).
+          site, collected through Google Analytics, Microsoft Clarity and our own cookie (below). Clarity records
+          how visitors scroll and click so we can see where pages are confusing; everything shown inside the app
+          (your projects, rates and invoices) is hidden from these recordings.
         </li>
       </ul>
 
@@ -74,6 +76,10 @@ export default function PrivacyPage() {
         </li>
         <li><strong>Cloudflare Turnstile:</strong> checks that sign-ups come from people, not bots</li>
         <li><strong>Google Analytics:</strong> website usage statistics</li>
+        <li>
+          <strong>Microsoft Clarity:</strong> heatmaps and session recordings of how the site is used, with
+          workspace content masked
+        </li>
         <li><strong>Resend:</strong> delivers a copy of in-app feedback to us by email</li>
         <li>
           <strong>Public data services for risk and supplier lookups:</strong> when you run a lookup, the site location
@@ -91,7 +97,7 @@ export default function PrivacyPage() {
       <ul>
         <li>Sign-in cookies, which keep you logged in. The app doesn&apos;t work without them.</li>
         <li>A first-visit cookie (<code>gt_src</code>) that remembers how you first found the site, kept for 90 days.</li>
-        <li>Google Analytics cookies, which measure site usage.</li>
+        <li>Google Analytics and Microsoft Clarity cookies, which measure site usage.</li>
       </ul>
 
       <h2>Keeping and deleting your information</h2>
