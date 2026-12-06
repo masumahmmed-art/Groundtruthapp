@@ -30,7 +30,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const needsPassword = !isGuest && user.user_metadata?.needs_password === true;
 
   return (
-    <div id="app">
+    <div id="app" data-clarity-mask="True">
       <nav className="rail">
         <div className="rail-brand">
           <div className="mark">GT</div>

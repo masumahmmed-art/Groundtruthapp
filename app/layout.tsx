@@ -33,6 +33,18 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             gtag('config', 'G-G1N468LQ5Q');
           `}
         </Script>
+        {/* Microsoft Clarity: heatmaps and session recordings. Everything inside
+            the logged-in app is masked (data-clarity-mask on #app in
+            app/dashboard/layout.tsx), so recordings never show workspace content. */}
+        <Script id="ms-clarity" strategy="afterInteractive">
+          {`
+            (function(c,l,a,r,i,t,y){
+              c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+              t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+              y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+            })(window, document, "clarity", "script", "zom57leqab");
+          `}
+        </Script>
       </head>
       <body>{children}</body>
     </html>
