@@ -65,15 +65,21 @@ export default async function RootPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
       />
 
-      <header className="landing-nav">
-        <div className="landing-nav-brand">
+      <header className="landing-nav home-nav">
+        <Link href="/" className="landing-nav-brand" style={{ textDecoration: "none" }}>
           <span className="mark">GT</span>
           <span className="landing-nav-name">Ground Truth Estimator</span>
-        </div>
-        <nav className="landing-nav-links">
+        </Link>
+        <nav className="home-nav-sections" aria-label="Sections">
+          <a href="#how">How it works</a>
+          <a href="#features">Features</a>
+          <Link href="/pricing">Pricing</Link>
+          <Link href="/methvin-alternative">Compare</Link>
+        </nav>
+        <nav className="landing-nav-links" aria-label="Account">
           <Link href="/login">Log in</Link>
-          <Link href="/signup" className="btn btn-primary btn-sm">
-            Create workspace
+          <Link href="/try" className="btn btn-primary btn-sm">
+            Try it free
           </Link>
         </nav>
       </header>
@@ -104,7 +110,6 @@ export default async function RootPage() {
             </p>
             <p className="home-hero-links">
               <Link href="/methvin-alternative">Switching from Methvin? See how it compares →</Link>
-              <a href="/GroundTruthEstimatorUserGuide.pdf">Read the user guide (PDF) →</a>
             </p>
           </div>
 
@@ -139,12 +144,55 @@ export default async function RootPage() {
         <p className="home-hero-note">Screens from a sample project — illustrative figures only.</p>
       </section>
 
+      <section className="home-sources" aria-label="Public data behind the risk lookups">
+        <span className="home-sources-label">Site risk lookups use public data from</span>
+        <ul>
+          <li>Open-Meteo weather history</li>
+          <li>Geoscience Australia</li>
+          <li>CSIRO soils</li>
+          <li>USGS seismic</li>
+          <li>FEMA flood maps</li>
+          <li>ABN Lookup</li>
+        </ul>
+      </section>
+
+      <section className="home-section" id="how" aria-labelledby="how-title">
+        <p className="home-section-eyebrow">How it works</p>
+        <h2 id="how-title">From first rate to final cost, in one place</h2>
+        <ol className="home-steps">
+          <li>
+            <span className="home-step-num">01</span>
+            <h3>Build your rates</h3>
+            <p>
+              Set up crews, plant and materials once, or import the rates you already keep in Excel. Every rate is
+              built from real resources and output, so you can see exactly where the number comes from.
+            </p>
+          </li>
+          <li>
+            <span className="home-step-num">02</span>
+            <h3>Price the job and its risks</h3>
+            <p>
+              Measure quantities off the drawings, then price the risks. Wet weather comes from the site&apos;s
+              rainfall history, and a Monte Carlo simulation gives you a P10–P90 price range to stand behind.
+            </p>
+          </li>
+          <li>
+            <span className="home-step-num">03</span>
+            <h3>Track cost once you win</h3>
+            <p>
+              Log actual cost against the same rates, record progress, and watch earned value and variance as the
+              job runs. That record is exactly what cost-plus and day-works jobs need.
+            </p>
+          </li>
+        </ol>
+      </section>
+
       <section className="home-video" id="demo" aria-labelledby="demo-title">
         <h2 id="demo-title">See how it works in 50 seconds</h2>
         <video
           className="home-video-player"
           src="/gte-demo.mp4"
-          poster="/gte-demo-poster.jpg"
+          poster="/gte-demo-poster.webp"
           controls
           muted
           playsInline
@@ -157,7 +205,11 @@ export default async function RootPage() {
         </video>
       </section>
 
-      <section className="landing-features" id="features">
+      <div className="home-section home-section-head" id="features">
+        <p className="home-section-eyebrow">Features</p>
+        <h2>Everything from tender to final cost</h2>
+      </div>
+      <section className="landing-features" aria-label="Features">
         <div className="feature-card" style={{ borderTopColor: "var(--cat-earth)" }}>
           <span className="feature-tag" style={{ color: "var(--cat-earth)" }}>
             Rate library
@@ -254,6 +306,33 @@ export default async function RootPage() {
             see Earned Value and Actual Cost — so the number you defended at tender
             keeps being checked against the job.
           </p>
+        </div>
+      </section>
+
+      <section className="home-section" aria-labelledby="compare-title">
+        <p className="home-section-eyebrow">Why switch</p>
+        <h2 id="compare-title">The spreadsheet way, and the Ground Truth way</h2>
+        <div className="home-compare" role="table" aria-label="Spreadsheet estimating compared with Ground Truth Estimator">
+          <div className="home-compare-row home-compare-head" role="row">
+            <span role="columnheader">The usual way</span>
+            <span role="columnheader">With Ground Truth</span>
+          </div>
+          <div className="home-compare-row" role="row">
+            <span role="cell">Per-metre rates copied from the last job</span>
+            <span role="cell">Rates built from crews, plant and output you can show line by line</span>
+          </div>
+          <div className="home-compare-row" role="row">
+            <span role="cell">A flat 10% contingency added at the end</span>
+            <span role="cell">Risks priced one by one, with a P10–P90 range from simulation</span>
+          </div>
+          <div className="home-compare-row" role="row">
+            <span role="cell">Wet weather allowed for by gut feel</span>
+            <span role="cell">Wet weather worked out from the site&apos;s rainfall history</span>
+          </div>
+          <div className="home-compare-row" role="row">
+            <span role="cell">Estimate in one file, actual costs in another</span>
+            <span role="cell">Actual cost and earned value tracked against the same rates</span>
+          </div>
         </div>
       </section>
 
