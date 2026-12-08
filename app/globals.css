@@ -537,15 +537,16 @@ html { scroll-padding-top: 76px; }
 }
 /* roadworks photo behind the hero, softened and darkened so the copy and product shots stay readable */
 .home-hero::before, .home-hero::after { content: ""; position: absolute; inset: 0; z-index: -1; }
-.home-hero::before { background: url("/photos/roadworks-dusk.webp") center 70% / cover no-repeat; filter: blur(1.5px) saturate(1.05); }
+.home-hero::before { background: url("/photos/hero-twilight.webp") center 62% / cover no-repeat; }
 .home-hero::after {
   background:
-    linear-gradient(90deg, rgba(31, 37, 41, 0.97) 0%, rgba(31, 37, 41, 0.88) 48%, rgba(31, 37, 41, 0.74) 100%),
-    linear-gradient(0deg, rgba(31, 37, 41, 0.9) 0%, rgba(31, 37, 41, 0) 35%);
+    linear-gradient(90deg, rgba(31, 37, 41, 0.92) 0%, rgba(31, 37, 41, 0.76) 46%, rgba(31, 37, 41, 0.5) 100%),
+    linear-gradient(0deg, rgba(31, 37, 41, 0.92) 0%, rgba(31, 37, 41, 0) 38%);
 }
 .home-hero .home-hero-eyebrow { color: var(--hivis); background: rgba(233, 189, 61, 0.12); }
 @media (max-width: 900px) {
-  .home-hero::after { background: rgba(31, 37, 41, 0.9); }
+  .home-hero::before { background-image: url("/photos/hero-twilight-sm.webp"); }
+  .home-hero::after { background: rgba(31, 37, 41, 0.88); }
 }
 .home-hero .btn:not(.btn-primary) { background: transparent; color: #f4f3ef; border-color: #4a4f57; }
 .home-hero .btn:not(.btn-primary):hover { border-color: #f4f3ef; }
@@ -561,8 +562,8 @@ html { scroll-padding-top: 76px; }
 /* closing call-to-action band: roadworks at dusk behind a dark wash */
 .landing .landing-band {
   background-color: #1f2529;
-  background-image: linear-gradient(rgba(31, 37, 41, 0.8), rgba(31, 37, 41, 0.92)), url("/photos/roadworks-dusk.webp");
-  background-size: cover; background-position: center 60%;
+  background-image: linear-gradient(rgba(31, 37, 41, 0.8), rgba(31, 37, 41, 0.92)), url("/photos/hero-twilight.webp");
+  background-size: cover; background-position: center 62%;
 }
 
 /* ---- homepage: product showcase (large screenshots with callouts) ---- */
