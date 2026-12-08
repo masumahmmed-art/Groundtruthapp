@@ -31,6 +31,46 @@ export const metadata: Metadata = {
 // Structured data so search engines (and AI answer engines) understand
 // exactly what this is, rather than inferring it from marketing prose.
 // Update the "offers.price" field if/when this stops being free.
+const faqs: { q: string; a: string; link?: { href: string; label: string } }[] = [
+  {
+    q: "Is it really free?",
+    a: "Yes. Every feature is free while the product is shaped by its first users, with no credit card. Paid plans will come later, mainly for high-volume AI invoice reading. Nothing is ever charged without notice, and early-access workspaces keep everything they've built.",
+    link: { href: "/pricing", label: "Pricing details" },
+  },
+  {
+    q: "Do I have to sign up to try it?",
+    a: "No. Try it free opens a working sample civil project in a private guest workspace in your browser. Change the rates and risks and watch the price move. To keep it, choose Save my workspace and add an email and password.",
+  },
+  {
+    q: "Can I bring in the rates I already have?",
+    a: "Yes. Import your labour, plant and material rates from Excel, or start from the built-in library of typical civil rates. You can export your estimates and a priced bill of quantities to Excel at any time.",
+  },
+  {
+    q: "What drawings can I measure from?",
+    a: "PDF and DXF drawings. Lengths, areas and counts go straight into the estimate, and the drawings stay on your own computer.",
+    link: { href: "/drawing-takeoff", label: "About drawing takeoff" },
+  },
+  {
+    q: "Where is my data stored, and who can see it?",
+    a: "Each company gets one private workspace that nobody outside your organisation can see. Data is stored on Supabase servers in Singapore.",
+    link: { href: "/privacy", label: "Privacy policy" },
+  },
+  {
+    q: "Is it only for Australian work?",
+    a: "It's built for Australian civil work, with AUD and GST, metric units, an ABN-checked supplier register and rates suited to state road authority and council tenders. Other currencies and imperial units are available, and the seismic and flood lookups also cover the United States.",
+  },
+];
+
+const faqStructuredData = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: faqs.map((f) => ({
+    "@type": "Question",
+    name: f.q,
+    acceptedAnswer: { "@type": "Answer", text: f.a },
+  })),
+};
+
 const structuredData = {
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
@@ -64,6 +104,10 @@ export default async function RootPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
       />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqStructuredData) }}
+      />
 
       <header className="landing-nav home-nav">
         <Link href="/" className="landing-nav-brand" style={{ textDecoration: "none" }}>
@@ -71,10 +115,11 @@ export default async function RootPage() {
           <span className="landing-nav-name">Ground Truth Estimator</span>
         </Link>
         <nav className="home-nav-sections" aria-label="Sections">
+          <a href="#product">Product</a>
           <a href="#how">How it works</a>
-          <a href="#features">Features</a>
           <Link href="/pricing">Pricing</Link>
-          <Link href="/methvin-alternative">Compare</Link>
+          <a href="#faq">FAQ</a>
+          <Link href="/about">About</Link>
         </nav>
         <nav className="landing-nav-links" aria-label="Account">
           <Link href="/login">Log in</Link>
@@ -99,7 +144,7 @@ export default async function RootPage() {
             </p>
             <div className="home-hero-cta">
               <Link href="/try" className="btn btn-primary">
-                Try it now — no sign-up
+                Try it free — no sign-up
               </Link>
               <Link href="/signup" className="btn">
                 Create your workspace
@@ -188,6 +233,91 @@ export default async function RootPage() {
             </p>
           </li>
         </ol>
+      </section>
+
+      <section className="home-section" id="product" aria-labelledby="product-title">
+        <p className="home-section-eyebrow">The product</p>
+        <h2 id="product-title">See exactly where the number comes from</h2>
+        <div className="home-showcase">
+          <div className="home-showcase-row">
+            <div className="home-showcase-copy">
+              <p className="home-showcase-tag">Estimate summary</p>
+              <h3>Know where every dollar of the price sits</h3>
+              <p>
+                The summary pulls the whole build-up together, so you can explain the price to a director or a
+                client without opening a single spreadsheet.
+              </p>
+              <ul className="home-callouts">
+                <li><b>Direct cost to contract price</b> Risk allowance and margin shown as separate lines</li>
+                <li><b>Cost by work category</b> Earthworks, pavements, drainage and structures at a glance</li>
+                <li><b>Labour, plant and materials</b> The resource split behind every rate</li>
+                <li><b>Price range</b> Best case, expected and worst case from the risk simulation</li>
+              </ul>
+            </div>
+            <figure className="home-frame">
+              <span className="home-frame-bar" aria-hidden="true"><i /><i /><i /></span>
+              <Image
+                src="/home-estimate-summary.webp"
+                alt="Estimate summary showing direct cost, risk allowance, contract price, cost by work category and resource type, and the risk-adjusted price range"
+                width={1000}
+                height={842}
+                sizes="(max-width: 900px) 92vw, 620px"
+              />
+            </figure>
+          </div>
+          <div className="home-showcase-row home-showcase-row-flip">
+            <div className="home-showcase-copy">
+              <p className="home-showcase-tag">Risk register</p>
+              <h3>Price the risks, not a flat 10%</h3>
+              <p>
+                Each risk gets a probability and a cost impact. Site lookups use public data, so the wet-weather
+                and ground allowances come from the site itself rather than from memory.
+              </p>
+              <ul className="home-callouts">
+                <li><b>Weather</b> Month-by-month rainfall history for the site&apos;s location</li>
+                <li><b>Ground and site</b> Geotechnical, flood and seismic lookups</li>
+                <li><b>Market escalation</b> Fuel and material price movement over the job</li>
+                <li><b>Straight into the price</b> Allowances roll into the risk-adjusted range</li>
+              </ul>
+            </div>
+            <figure className="home-frame">
+              <span className="home-frame-bar" aria-hidden="true"><i /><i /><i /></span>
+              <Image
+                src="/home-risk-register.webp"
+                alt="Risk register with weather, geotechnical and market-escalation risks, site investigation level and a monthly rainfall chart"
+                width={1000}
+                height={1073}
+                sizes="(max-width: 900px) 92vw, 620px"
+              />
+            </figure>
+          </div>
+          <div className="home-showcase-row">
+            <div className="home-showcase-copy">
+              <p className="home-showcase-tag">Cost control</p>
+              <h3>Stay on budget once the job is won</h3>
+              <p>
+                The estimate becomes the budget. Log progress and actual cost against the same line items, and see
+                drift early. That record is what cost-plus and day-works jobs need.
+              </p>
+              <ul className="home-callouts">
+                <li><b>Budget, earned value, actual cost</b> The three numbers that tell you where the job stands</li>
+                <li><b>% complete per line item</b> Entered as work happens on site</li>
+                <li><b>Programme and positions</b> Planned value from the programme, for schedule and cost variance</li>
+              </ul>
+            </div>
+            <figure className="home-frame">
+              <span className="home-frame-bar" aria-hidden="true"><i /><i /><i /></span>
+              <Image
+                src="/home-earned-value.webp"
+                alt="Earned value tracking with budget, earned value and actual cost, and percent complete for each line item"
+                width={1400}
+                height={1088}
+                sizes="(max-width: 900px) 92vw, 620px"
+              />
+            </figure>
+          </div>
+        </div>
+        <p className="home-hero-note home-showcase-note">Screens from a sample project — illustrative figures only.</p>
       </section>
 
       <section className="home-video" id="demo" aria-labelledby="demo-title">
@@ -339,31 +469,48 @@ export default async function RootPage() {
         </div>
       </section>
 
-      <section className="home-facts" aria-label="Good to know">
-        <div className="home-fact">
-          <h3>Made for Australian civil work</h3>
-          <p>
-            Prices in AUD with GST, metric units, ABN-checked supplier register, and a starter library of
-            typical civil labour, plant and material rates, ready for state road authority and council
-            tenders. Other currencies and imperial units are available too.
-          </p>
+      <section className="home-section" aria-labelledby="realities-title">
+        <p className="home-section-eyebrow">Why Ground Truth</p>
+        <h2 id="realities-title">Built for the realities of civil construction</h2>
+        <div className="home-trust">
+          <div className="home-trust-item">
+            <span className="home-trust-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 20V9l7-5 7 5v11M9 20v-6h6v6" /></svg></span>
+            <h3>Designed for civil contractors</h3>
+            <p>Roads, drainage, earthworks, structures and utilities, priced the way civil jobs are actually built.</p>
+          </div>
+          <div className="home-trust-item">
+            <span className="home-trust-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h6M17 14l3 3-3 3M20 17h-6" /></svg></span>
+            <h3>First-principles estimating</h3>
+            <p>Every rate is built from crews, plant, materials and output, so you can show how the number was made.</p>
+          </div>
+          <div className="home-trust-item">
+            <span className="home-trust-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20L12 3zM12 10v4M12 17.5v.5" /></svg></span>
+            <h3>Project-level risk visibility</h3>
+            <p>Risks are priced one by one with a P10–P90 range, so contingency is a decision you can defend.</p>
+          </div>
+          <div className="home-trust-item">
+            <span className="home-trust-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6" /></svg></span>
+            <h3>Estimate-to-actual control</h3>
+            <p>The tender budget carries straight into progress, actual cost and earned value once you win.</p>
+          </div>
         </div>
-        <div className="home-fact">
-          <h3>What &ldquo;early access&rdquo; means</h3>
-          <p>
-            Every feature is free while the product is shaped by its first users, with no credit card.
-            Paid plans will come later, mainly for high-volume AI invoice reading. Nothing is ever charged
-            without notice, and early-access workspaces keep everything they&apos;ve built.{" "}
-            <Link href="/pricing">Pricing details</Link>
-          </p>
-        </div>
-        <div className="home-fact">
-          <h3>Your data stays yours</h3>
-          <p>
-            One private workspace per company, never visible to anyone outside your organisation. Data is
-            stored on Supabase servers in Singapore. Drawings stay on your own computer. Export your
-            estimates to Excel any time. <Link href="/privacy">Privacy policy</Link>
-          </p>
+      </section>
+
+      <section className="home-section" id="faq" aria-labelledby="faq-title">
+        <p className="home-section-eyebrow">FAQ</p>
+        <h2 id="faq-title">Questions contractors ask</h2>
+        <div className="home-faq">
+          {faqs.map((f) => (
+            <details key={f.q}>
+              <summary>{f.q}</summary>
+              <p>{f.a}</p>
+              {f.link ? (
+                <p>
+                  <Link href={f.link.href}>{f.link.label} →</Link>
+                </p>
+              ) : null}
+            </details>
+          ))}
         </div>
       </section>
 
@@ -375,7 +522,7 @@ export default async function RootPage() {
         </p>
         <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
           <Link href="/try" className="btn btn-primary">
-            Try it now — no sign-up
+            Try it free — no sign-up
           </Link>
           <Link href="/signup" className="btn">
             Create your workspace

@@ -9,11 +9,13 @@
   --ink-faint: #7b8088;
   --line: #e0ded7;
   --line-strong: #c9c6bc;
-  --accent: #f5b400;
+  --accent: #e97835;
   --accent-ink: #16191d;
-  --accent-soft: #fdf1cc;
-  /* text-safe accent: yellow itself is too light for text on white */
-  --accent-text: #8a5a00;
+  --accent-soft: #fbe4d4;
+  /* text-safe accent: the button orange is too light for small text on white */
+  --accent-text: #a8480b;
+  /* hi-vis yellow, for small accents only */
+  --hivis: #e9bd3d;
   --blueprint: #1f6fa0;
   --success: #0f9e5c;
   --warning: #b8860b;
@@ -38,12 +40,12 @@
   --radius: 6px;
   --shadow: 0 1px 2px rgba(22, 25, 29, 0.06), 0 1px 1px rgba(22, 25, 29, 0.04);
 
-  --rail-bg: #16191d;
-  --rail-bg-2: #1f2328;
+  --rail-bg: #1f2529;
+  --rail-bg-2: #283035;
   --rail-text: #f1f0ec;
   --rail-text-dim: #9ba1a9;
-  --rail-line: #2c3036;
-  --rail-accent: #f5b400;
+  --rail-line: #343d43;
+  --rail-accent: #e97835;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -56,10 +58,10 @@
     --ink-faint: #737980;
     --line: #2e3238;
     --line-strong: #3b4047;
-    --accent: #f5b400;
+    --accent: #e97835;
     --accent-ink: #16191d;
-    --accent-soft: #3a3016;
-    --accent-text: #f5b400;
+    --accent-soft: #3d2618;
+    --accent-text: #f08a4b;
     --blueprint: #5ca0d8;
     --success: #3bc48a;
     --warning: #d9a441;
@@ -89,10 +91,10 @@
   --ink-faint: #737980;
   --line: #2e3238;
   --line-strong: #3b4047;
-  --accent: #f5b400;
+  --accent: #e97835;
   --accent-ink: #16191d;
-  --accent-soft: #3a3016;
-  --accent-text: #f5b400;
+  --accent-soft: #3d2618;
+  --accent-text: #f08a4b;
   --blueprint: #5ca0d8;
   --success: #3bc48a;
   --warning: #d9a441;
@@ -525,28 +527,29 @@ html { scroll-padding-top: 76px; }
 
 /* ---- homepage: charcoal hero and header with hi-vis accents ---- */
 .home-nav {
-  --ink: #f4f3ef; --ink-soft: #c3c7cd; --line: #2c3036;
-  background: rgba(22, 25, 29, 0.94); border-bottom-color: #2c3036;
+  --ink: #f4f3ef; --ink-soft: #c3c7cd; --line: #343d43;
+  background: rgba(31, 37, 41, 0.95); border-bottom-color: #343d43;
 }
 .home-nav .landing-nav-links a:not(.btn) { color: #f4f3ef; }
 .home-hero {
-  --ink: #f4f3ef; --ink-soft: #c3c7cd; --ink-faint: #8f959d; --accent-text: #f5b400; --line: #2c3036;
-  background-color: #16191d;
-  background-image:
-    url("/illustrations/site-strip.svg"),
-    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
-  background-size: 1600px 150px, 32px 32px, 32px 32px;
-  background-position: center bottom, center top, center top;
-  background-repeat: repeat-x, repeat, repeat;
-  padding-bottom: calc(clamp(24px, 3vw, 36px) + 150px);
+  --ink: #f4f3ef; --ink-soft: #c9cdd2; --ink-faint: #959ca3; --accent-text: #f08a4b; --line: #343d43;
+  position: relative; isolation: isolate; background: #1f2529;
+}
+/* roadworks photo behind the hero, softened and darkened so the copy and product shots stay readable */
+.home-hero::before, .home-hero::after { content: ""; position: absolute; inset: 0; z-index: -1; }
+.home-hero::before { background: url("/photos/roadworks-dusk.webp") center 70% / cover no-repeat; filter: blur(1.5px) saturate(1.05); }
+.home-hero::after {
+  background:
+    linear-gradient(90deg, rgba(31, 37, 41, 0.97) 0%, rgba(31, 37, 41, 0.88) 48%, rgba(31, 37, 41, 0.74) 100%),
+    linear-gradient(0deg, rgba(31, 37, 41, 0.9) 0%, rgba(31, 37, 41, 0) 35%);
+}
+.home-hero .home-hero-eyebrow { color: var(--hivis); background: rgba(233, 189, 61, 0.12); }
+@media (max-width: 900px) {
+  .home-hero::after { background: rgba(31, 37, 41, 0.9); }
 }
 .home-hero .btn:not(.btn-primary) { background: transparent; color: #f4f3ef; border-color: #4a4f57; }
 .home-hero .btn:not(.btn-primary):hover { border-color: #f4f3ef; }
-.home-hero .home-shot { box-shadow: 0 26px 60px -18px rgba(0, 0, 0, 0.7); border-color: #2c3036; }
-@media (max-width: 900px) {
-  .home-hero { background-size: 1200px 112px, 32px 32px, 32px 32px; padding-bottom: calc(36px + 112px); }
-}
+.home-hero .home-shot { box-shadow: 0 26px 60px -18px rgba(0, 0, 0, 0.75); border-color: #343d43; }
 
 /* ---- homepage: illustrations on the How it works cards ---- */
 .home-steps li { overflow: hidden; }
@@ -557,9 +560,80 @@ html { scroll-padding-top: 76px; }
 
 /* closing call-to-action band: roadworks at dusk behind a dark wash */
 .landing .landing-band {
-  background-color: #16191d;
-  background-image: linear-gradient(rgba(22, 25, 29, 0.78), rgba(22, 25, 29, 0.9)), url("/photos/roadworks-dusk.webp");
+  background-color: #1f2529;
+  background-image: linear-gradient(rgba(31, 37, 41, 0.8), rgba(31, 37, 41, 0.92)), url("/photos/roadworks-dusk.webp");
   background-size: cover; background-position: center 60%;
+}
+
+/* ---- homepage: product showcase (large screenshots with callouts) ---- */
+.home-showcase { display: grid; gap: clamp(40px, 6vw, 72px); }
+.home-showcase-row { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); gap: clamp(24px, 4vw, 56px); align-items: center; }
+.home-showcase-row-flip .home-showcase-copy { order: 2; }
+.home-showcase-copy .home-showcase-tag {
+  font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700;
+  color: var(--accent-text); margin: 0 0 8px;
+}
+.home-showcase-copy h3 { font-size: clamp(22px, 2.4vw, 28px); line-height: 1.12; color: var(--ink); margin: 0 0 10px; }
+.home-showcase-copy > p { font-size: 14.5px; line-height: 1.6; color: var(--ink-soft); margin: 0 0 18px; }
+.home-callouts { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.home-callouts li {
+  position: relative; padding: 2px 0 2px 18px; font-size: 13.5px; line-height: 1.5; color: var(--ink-soft);
+}
+.home-callouts li::before {
+  content: ""; position: absolute; left: 0; top: 8px; width: 8px; height: 8px; border-radius: 2px; background: var(--accent);
+}
+.home-callouts b { display: block; color: var(--ink); font-weight: 700; }
+.home-frame {
+  margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+  box-shadow: 0 30px 60px -30px rgba(31, 37, 41, 0.45), 0 2px 6px rgba(31, 37, 41, 0.06);
+}
+.home-frame-bar { display: flex; gap: 6px; padding: 9px 12px; background: #1f2529; }
+.home-frame-bar i { width: 9px; height: 9px; border-radius: 50%; background: #4a545b; }
+.home-frame-bar i:first-child { background: var(--accent); }
+.home-frame-bar i:nth-child(2) { background: var(--hivis); }
+.home-frame img { display: block; width: 100%; height: auto; max-height: 520px; object-fit: cover; object-position: top left; }
+.home-showcase-note { text-align: center; margin-top: 28px; }
+@media (max-width: 900px) {
+  .home-showcase-row { grid-template-columns: minmax(0, 1fr); }
+  .home-showcase-row-flip .home-showcase-copy { order: 0; }
+  .home-frame img { max-height: 360px; }
+}
+
+/* ---- homepage: built-for-civil cards ---- */
+.home-trust { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; max-width: 920px; margin: 0 auto; }
+.home-trust-item {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 22px 22px 22px 74px;
+  position: relative; box-shadow: var(--shadow);
+}
+.home-trust-icon {
+  position: absolute; left: 22px; top: 22px; width: 36px; height: 36px; border-radius: 8px;
+  background: #1f2529; display: grid; place-items: center;
+}
+.home-trust-icon svg { width: 20px; height: 20px; fill: none; stroke: var(--hivis); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.home-trust-item h3 { font-size: 17px; color: var(--ink); margin: 2px 0 6px; }
+.home-trust-item p { font-size: 13.5px; line-height: 1.55; color: var(--ink-soft); margin: 0; }
+@media (max-width: 720px) { .home-trust { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---- homepage: FAQ ---- */
+.home-faq { max-width: 820px; margin: 0 auto; border-top: 1px solid var(--line); }
+.home-faq details { border-bottom: 1px solid var(--line); }
+.home-faq summary {
+  list-style: none; cursor: pointer; padding: 18px 40px 18px 2px; position: relative;
+  font-family: var(--font-display); font-weight: 700; font-size: 18px; color: var(--ink);
+}
+.home-faq summary::-webkit-details-marker { display: none; }
+.home-faq summary::after {
+  content: "+"; position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  font-family: var(--font-mono); font-size: 20px; color: var(--accent-text);
+}
+.home-faq details[open] summary::after { content: "\2212"; }
+.home-faq details p { font-size: 14.5px; line-height: 1.65; color: var(--ink-soft); margin: -4px 0 16px; max-width: 720px; }
+.home-faq details p + p { margin-top: -8px; }
+
+/* small hi-vis dash before section eyebrows */
+.home-section-eyebrow::before {
+  content: ""; display: inline-block; width: 18px; height: 3px; border-radius: 2px; background: var(--hivis);
+  vertical-align: middle; margin: -2px 8px 0 0;
 }
 
 /* ---- homepage: public-data strip under the hero ---- */
