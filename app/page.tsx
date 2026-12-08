@@ -132,7 +132,7 @@ export default async function RootPage() {
       <section className="home-hero">
         <div className="home-hero-inner">
           <div className="home-hero-copy">
-            <p className="home-hero-eyebrow">Built in Australia for civil contractors &amp; quantity surveyors</p>
+            <p className="home-hero-eyebrow">Built for civil contractors &amp; quantity surveyors</p>
             <h1>
               Build estimates from the ground up — not from a <span className="nowrap">gut-feel</span>{" "}
               <span className="nowrap">per-metre</span> rate.
