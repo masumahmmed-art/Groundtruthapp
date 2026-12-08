@@ -551,8 +551,15 @@ html { scroll-padding-top: 76px; }
 /* ---- homepage: illustrations on the How it works cards ---- */
 .home-steps li { overflow: hidden; }
 .home-step-art {
-  display: block; width: calc(100% + 48px); max-width: none; height: auto; aspect-ratio: 8 / 5;
+  display: block; width: calc(100% + 48px); max-width: none; height: auto; aspect-ratio: 3 / 2; object-fit: cover;
   margin: -24px -24px 20px; border-bottom: 1px solid var(--line);
+}
+
+/* closing call-to-action band: roadworks at dusk behind a dark wash */
+.landing .landing-band {
+  background-color: #16191d;
+  background-image: linear-gradient(rgba(22, 25, 29, 0.78), rgba(22, 25, 29, 0.9)), url("/photos/roadworks-dusk.webp");
+  background-size: cover; background-position: center 60%;
 }
 
 /* ---- homepage: public-data strip under the hero ---- */
