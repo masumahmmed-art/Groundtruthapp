@@ -161,6 +161,7 @@ export default async function RootPage() {
         <h2 id="how-title">From first rate to final cost, in one place</h2>
         <ol className="home-steps">
           <li>
+            <img className="home-step-art" src="/illustrations/estimator.svg" alt="An estimator at a desk building up rates on a computer" width={480} height={300} loading="lazy" />
             <span className="home-step-num">01</span>
             <h3>Build your rates</h3>
             <p>
@@ -169,6 +170,7 @@ export default async function RootPage() {
             </p>
           </li>
           <li>
+            <img className="home-step-art" src="/illustrations/site-risk.svg" alt="An excavator digging a trench in the rain, beside a P10 to P90 cost range chart" width={480} height={300} loading="lazy" />
             <span className="home-step-num">02</span>
             <h3>Price the job and its risks</h3>
             <p>
@@ -177,6 +179,7 @@ export default async function RootPage() {
             </p>
           </li>
           <li>
+            <img className="home-step-art" src="/illustrations/site-team.svg" alt="Two site engineers in hi-vis reviewing a progress chart in front of a bridge under construction" width={480} height={300} loading="lazy" />
             <span className="home-step-num">03</span>
             <h3>Track cost once you win</h3>
             <p>
@@ -223,7 +226,7 @@ export default async function RootPage() {
         </div>
 
         <div className="feature-card" style={{ borderTopColor: "var(--accent)" }}>
-          <span className="feature-tag" style={{ color: "var(--accent)" }}>
+          <span className="feature-tag" style={{ color: "var(--accent-text)" }}>
             Drawing takeoff
           </span>
           <h3>Quantities straight off the drawing</h3>
