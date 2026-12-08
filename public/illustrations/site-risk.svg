@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" role="img" aria-label="An excavator digging a trench under a rain cloud, with a chart showing the P10 to P90 cost range">
+  <rect width="480" height="300" fill="#e9edee"/>
+  <!-- distant hills -->
+  <path d="M0 200 Q80 168 160 186 T320 178 T480 190 V230 H0 Z" fill="#d5dcdc"/>
+  <!-- rain cloud -->
+  <g fill="#9ba3ab">
+    <circle cx="70" cy="62" r="20"/><circle cx="96" cy="50" r="26"/><circle cx="126" cy="62" r="20"/>
+    <rect x="50" y="62" width="96" height="20" rx="10"/>
+  </g>
+  <g stroke="#5f8fae" stroke-width="3" stroke-linecap="round">
+    <path d="M64 94 l-5 12"/><path d="M84 92 l-5 12"/><path d="M104 96 l-5 12"/><path d="M124 92 l-5 12"/>
+    <path d="M74 116 l-5 12"/><path d="M96 118 l-5 12"/><path d="M116 116 l-5 12"/>
+  </g>
+  <!-- ground with a trench -->
+  <path d="M296 224 L314 262 H390 L406 224 Z" fill="#7d6849"/>
+  <path d="M0 226 H300 L314 262 H390 L402 226 H480 V300 H0 Z" fill="#a8916f"/>
+  <path d="M0 226 H300 M402 226 H480" stroke="#8c7656" stroke-width="3"/>
+  <path d="M314 262 H390" stroke="#7d6849" stroke-width="3"/>
+  <path d="M308 250 H396 L390 262 H314 Z" fill="#6f8fa3" opacity="0.55"/>
+  <!-- spoil heap -->
+  <path d="M404 226 q22 -34 46 -30 q20 4 30 30 z" fill="#8c7656"/>
+  <!-- cones -->
+  <g>
+    <path d="M30 226 l9 -28 h6 l9 28 z" fill="#ef7d1a"/><rect x="34" y="208" width="16" height="4" fill="#fff"/>
+    <rect x="26" y="224" width="32" height="5" rx="2" fill="#2c3036"/>
+    <path d="M70 226 l9 -28 h6 l9 28 z" fill="#ef7d1a"/><rect x="74" y="208" width="16" height="4" fill="#fff"/>
+    <rect x="66" y="224" width="32" height="5" rx="2" fill="#2c3036"/>
+  </g>
+  <!-- excavator: tracks -->
+  <rect x="118" y="206" width="150" height="26" rx="13" fill="#2c3036"/>
+  <g fill="#5b616a"><circle cx="133" cy="219" r="7"/><circle cx="163" cy="219" r="5"/><circle cx="193" cy="219" r="5"/><circle cx="223" cy="219" r="5"/><circle cx="253" cy="219" r="7"/></g>
+  <!-- body and cab -->
+  <rect x="122" y="168" width="140" height="38" rx="5" fill="#f5b400"/>
+  <rect x="116" y="174" width="26" height="30" rx="4" fill="#d99f00"/>
+  <path d="M196 168 V122 q0 -6 6 -6 h38 q8 0 10 8 l8 44 z" fill="#f5b400"/>
+  <path d="M204 162 V128 q0 -4 4 -4 h28 q5 0 6 5 l6 33 z" fill="#cfe0ea"/>
+  <rect x="150" y="180" width="36" height="5" rx="2.5" fill="#d99f00"/>
+  <!-- boom, stick and bucket -->
+  <path d="M250 170 L298 134 L346 194" fill="none" stroke="#f5b400" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M240 156 L288 136" stroke="#5b616a" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="298" cy="134" r="6" fill="#d99f00"/>
+  <circle cx="346" cy="194" r="5" fill="#d99f00"/>
+  <path d="M338 192 q24 -4 30 20 l-8 26 q-20 -2 -30 -14 z" fill="#2c3036"/>
+  <!-- price range card -->
+  <g>
+    <rect x="300" y="26" width="154" height="96" rx="9" fill="#ffffff"/>
+    <rect x="300" y="26" width="154" height="96" rx="9" fill="none" stroke="#d6d9dc"/>
+    <path d="M318 98 C346 98 352 44 377 44 C402 44 408 98 436 98 Z" fill="#e9edee"/>
+    <path d="M335 98 C346 92 354 48 377 44 C400 48 408 92 419 98 Z" fill="#f5b400"/>
+    <path d="M314 98 C346 98 352 44 377 44 C402 44 408 98 440 98" fill="none" stroke="#16191d" stroke-width="2.5"/>
+    <path d="M314 99 H440" stroke="#16191d" stroke-width="1.5"/>
+    <g font-family="ui-monospace, Menlo, Consolas, monospace" font-size="10" font-weight="700" fill="#4a4f57" text-anchor="middle">
+      <text x="335" y="113">P10</text><text x="377" y="113">P50</text><text x="419" y="113">P90</text>
+    </g>
+    <path d="M377 44 V98" stroke="#16191d" stroke-width="1" stroke-dasharray="3 3"/>
+  </g>
+</svg>

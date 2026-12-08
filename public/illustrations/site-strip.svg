@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 150" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  <g fill="#262a30">
+    <!-- tower crane -->
+    <rect x="1236" y="10" width="8" height="118"/>
+    <rect x="1150" y="10" width="230" height="7"/>
+    <path d="M1236 10 L1252 -4 L1380 10 Z" opacity="0.8"/>
+    <rect x="1352" y="17" width="3" height="40"/><rect x="1346" y="56" width="16" height="12"/>
+    <rect x="1150" y="17" width="34" height="14"/>
+    <!-- excavator -->
+    <rect x="760" y="104" width="120" height="22" rx="11"/>
+    <rect x="766" y="72" width="110" height="32" rx="4"/>
+    <path d="M820 72 V44 q0 -5 5 -5 h30 q6 0 7 6 l6 27 z"/>
+    <path d="M866 82 L912 34 L956 92" fill="none" stroke="#262a30" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M948 90 q20 -4 26 16 l-6 22 q-16 -2 -26 -12 z"/>
+    <!-- roller -->
+    <circle cx="300" cy="104" r="22"/><rect x="300" y="86" width="74" height="26" rx="5"/>
+    <path d="M330 86 V56 h38 v30 z"/><circle cx="356" cy="112" r="14"/>
+    <!-- surveyor with tripod -->
+    <path d="M560 128 L572 86 L584 128" fill="none" stroke="#262a30" stroke-width="3"/>
+    <rect x="564" y="78" width="16" height="9" rx="2"/>
+    <rect x="596" y="84" width="16" height="30" rx="5"/><circle cx="604" cy="74" r="8"/>
+    <rect x="596" y="112" width="6" height="16"/><rect x="606" y="112" width="6" height="16"/>
+    <!-- truck -->
+    <rect x="1440" y="76" width="96" height="40" rx="3"/><path d="M1536 90 h28 l14 16 v10 h-42 z"/>
+    <circle cx="1462" cy="122" r="10"/><circle cx="1556" cy="122" r="10"/>
+    <!-- low shrubs / spoil -->
+    <path d="M0 128 q60 -22 120 0 z M980 128 q50 -26 110 0 z M640 128 q30 -12 60 0 z"/>
+  </g>
+  <!-- road -->
+  <rect x="0" y="126" width="1600" height="24" fill="#202328"/>
+  <g fill="#f5b400" opacity="0.85">
+    <rect x="20" y="136" width="44" height="4" rx="2"/><rect x="120" y="136" width="44" height="4" rx="2"/>
+    <rect x="220" y="136" width="44" height="4" rx="2"/><rect x="320" y="136" width="44" height="4" rx="2"/>
+    <rect x="420" y="136" width="44" height="4" rx="2"/><rect x="520" y="136" width="44" height="4" rx="2"/>
+    <rect x="620" y="136" width="44" height="4" rx="2"/><rect x="720" y="136" width="44" height="4" rx="2"/>
+    <rect x="820" y="136" width="44" height="4" rx="2"/><rect x="920" y="136" width="44" height="4" rx="2"/>
+    <rect x="1020" y="136" width="44" height="4" rx="2"/><rect x="1120" y="136" width="44" height="4" rx="2"/>
+    <rect x="1220" y="136" width="44" height="4" rx="2"/><rect x="1320" y="136" width="44" height="4" rx="2"/>
+    <rect x="1420" y="136" width="44" height="4" rx="2"/><rect x="1520" y="136" width="44" height="4" rx="2"/>
+  </g>
+  <!-- beacons and cones -->
+  <g fill="#f5b400">
+    <rect x="842" y="34" width="8" height="5" rx="2"/><rect x="346" y="51" width="8" height="5" rx="2"/>
+    <rect x="1500" y="71" width="8" height="5" rx="2"/><rect x="1240" y="4" width="4" height="6"/>
+  </g>
+  <g fill="#ef7d1a">
+    <path d="M460 128 l6 -18 h4 l6 18 z"/><path d="M492 128 l6 -18 h4 l6 18 z"/>
+    <path d="M1060 128 l6 -18 h4 l6 18 z"/><path d="M1092 128 l6 -18 h4 l6 18 z"/>
+  </g>
+</svg>

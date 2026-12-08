@@ -14,8 +14,8 @@ export const INVOICE_STATUS_COLOURS: Record<SupplierInvoiceStatus, string> = {
   uploaded: "var(--ink-soft)",
   reading: "var(--ink-soft)",
   needs_review: "var(--warning)",
-  awaiting_check: "var(--accent)",
-  awaiting_approval: "var(--accent)",
+  awaiting_check: "var(--accent-text)",
+  awaiting_approval: "var(--accent-text)",
   approved: "var(--ok, #2f7d4f)",
   rejected: "var(--danger)",
 };
