@@ -58,6 +58,7 @@ const UNITS: Record<string, UnitInfo> = {
   km: { category: "length", system: "metric", label: "km", toBase: 1000 },
   mm: { category: "length", system: "metric", label: "mm", toBase: 0.001 },
   ft: { category: "length", system: "imperial", label: "ft", toBase: 0.3048 },
+  lf: { category: "length", system: "imperial", label: "lf", toBase: 0.3048 }, // linear foot (US bid item unit)
   feet: { category: "length", system: "imperial", label: "ft", toBase: 0.3048 },
   foot: { category: "length", system: "imperial", label: "ft", toBase: 0.3048 },
   yd: { category: "length", system: "imperial", label: "yd", toBase: 0.9144 },
@@ -71,6 +72,9 @@ const UNITS: Record<string, UnitInfo> = {
   sqft: { category: "area", system: "imperial", label: "sq ft", toBase: 0.09290304 },
   "sq ft": { category: "area", system: "imperial", label: "sq ft", toBase: 0.09290304 },
   ft2: { category: "area", system: "imperial", label: "sq ft", toBase: 0.09290304 },
+  "sq yd": { category: "area", system: "imperial", label: "sq yd", toBase: 0.83612736 },
+  sqyd: { category: "area", system: "imperial", label: "sq yd", toBase: 0.83612736 },
+  sy: { category: "area", system: "imperial", label: "sq yd", toBase: 0.83612736 },
   acre: { category: "area", system: "imperial", label: "acre", toBase: 4046.8564224 },
 
   m3: { category: "volume", system: "metric", label: "m³", toBase: 1 },
@@ -80,6 +84,7 @@ const UNITS: Record<string, UnitInfo> = {
   litre: { category: "volume", system: "metric", label: "L", toBase: 0.001 },
   litres: { category: "volume", system: "metric", label: "L", toBase: 0.001 },
   "cu yd": { category: "volume", system: "imperial", label: "cu yd", toBase: 0.764554857984 },
+  cy: { category: "volume", system: "imperial", label: "cu yd", toBase: 0.764554857984 },
   cuyd: { category: "volume", system: "imperial", label: "cu yd", toBase: 0.764554857984 },
   yd3: { category: "volume", system: "imperial", label: "cu yd", toBase: 0.764554857984 },
   gal: { category: "volume", system: "imperial", label: "gal", toBase: 0.00378541 },

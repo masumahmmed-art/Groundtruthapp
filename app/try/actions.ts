@@ -9,13 +9,19 @@ import { createClient } from "@/lib/supabase/server";
 // then load the example project into it so there's something to look at
 // straight away. If they like it, /dashboard/save turns the guest account
 // into a normal one (email + password) without losing anything.
+//
+// region=us loads a US sample instead (US dollars, imperial units, US starter
+// rates, a North Carolina site) so US visitors aren't shown an Australian job.
 export async function startGuest(formData: FormData) {
   const captchaToken = String(formData.get("cf-turnstile-response") || "") || undefined;
+  const region = formData.get("region") === "us" ? "us" : "au";
   const supabase = createClient();
 
   const { data, error } = await supabase.auth.signInAnonymously({ options: { captchaToken } });
   if (error || !data.user) {
-    redirect(`/try?error=${encodeURIComponent(error?.message || "Couldn't start a guest session. Please try again.")}`);
+    redirect(
+      `/try?${region === "us" ? "region=us&" : ""}error=${encodeURIComponent(error?.message || "Couldn't start a guest session. Please try again.")}`
+    );
   }
 
   const { data: membership } = await supabase
@@ -27,7 +33,7 @@ export async function startGuest(formData: FormData) {
 
   if (membership) {
     await supabase.from("organizations").update({ name: "Guest workspace" }).eq("id", membership.org_id);
-    const { data: projectId } = await supabase.rpc("seed_example_project", {
+    const { data: projectId } = await supabase.rpc(region === "us" ? "seed_example_project_us" : "seed_example_project", {
       p_org_id: membership.org_id,
       p_created_by: data.user!.id,
     });

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import Turnstile from "@/lib/Turnstile";
@@ -14,7 +15,16 @@ export const metadata: Metadata = {
   alternates: { canonical: "/try" },
 };
 
-export default async function TryPage({ searchParams }: { searchParams: { error?: string } }) {
+export default async function TryPage({ searchParams }: { searchParams: { error?: string; region?: string } }) {
+  // US visitors (by ?region=us, or Vercel's IP country header) get the US sample project.
+  const country = headers().get("x-vercel-ip-country") || "";
+  const region =
+    searchParams.region === "us" || searchParams.region === "au"
+      ? searchParams.region
+      : country === "US"
+        ? "us"
+        : "au";
+
   const supabase = createClient();
   const {
     data: { user },
@@ -38,6 +48,7 @@ export default async function TryPage({ searchParams }: { searchParams: { error?
         {searchParams.error && <div className="auth-error" style={{ marginBottom: 14 }}>{searchParams.error}</div>}
 
         <form className="auth-form" action={startGuest}>
+          <input type="hidden" name="region" value={region} />
           <Turnstile siteKey={TURNSTILE_SITE_KEY} />
           <button type="submit" className="btn btn-primary" style={{ justifyContent: "center", padding: "10px 13px" }}>
             Open the sample project

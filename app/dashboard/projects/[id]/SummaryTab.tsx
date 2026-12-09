@@ -328,8 +328,9 @@ export default function SummaryTab({
       internal.push([]);
     });
 
+    const taxLabel = currency === "AUD" || currency === "NZD" ? "Tax (GST)" : "Tax";
     boq.push(["", "TOTAL (excluding tax)", "", "", "", round2(boqTotal)]);
-    boq.push(["", "Tax (GST)", "", "", "", round2(build.gst)]);
+    boq.push(["", taxLabel, "", "", "", round2(build.gst)]);
     boq.push(["", "CONTRACT PRICE (including tax)", "", "", "", round2(boqTotal + build.gst)]);
     if (Math.abs(boqTotal - build.s3) > 1) {
       boq.push([]);
@@ -343,7 +344,7 @@ export default function SummaryTab({
     internal.push(["", "Overhead", "", "", "", round2(build.overhead)]);
     internal.push(["", "Margin", "", "", "", round2(build.margin)]);
     internal.push(["", "Subtotal (excluding tax)", "", "", "", round2(build.s3)]);
-    internal.push(["", "Tax (GST)", "", "", "", round2(build.gst)]);
+    internal.push(["", taxLabel, "", "", "", round2(build.gst)]);
     internal.push(["", "Contract price", "", "", "", round2(build.contractPrice)]);
 
     const wb = XLSX.utils.book_new();
