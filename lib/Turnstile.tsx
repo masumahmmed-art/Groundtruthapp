@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 declare global {
   interface Window {
@@ -28,15 +28,31 @@ const SCRIPT_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js";
  * Renders nothing if siteKey is empty, so this is a no-op until
  * NEXT_PUBLIC_TURNSTILE_SITE_KEY is set — safe to ship ahead of turning the
  * Cloudflare/Supabase side on.
+ *
+ * Until the check passes, the form's submit button(s) are disabled and a short
+ * "checking" note shows, so nobody can submit early and get a "no captcha
+ * token" error. If the widget hasn't produced a token after 20s (script
+ * blocked, network trouble) the buttons are re-enabled so the form never gets
+ * stuck; the server still rejects a missing token with a readable message.
  */
 export default function Turnstile({ siteKey }: { siteKey: string }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const widgetId = useRef<string | null>(null);
+  const [verified, setVerified] = useState(false);
 
   useEffect(() => {
     if (!siteKey) return;
     let cancelled = false;
+
+    const form = inputRef.current?.form ?? null;
+    const setButtons = (disabled: boolean) => {
+      form?.querySelectorAll<HTMLButtonElement>('button[type="submit"], button:not([type])').forEach((b) => {
+        b.disabled = disabled;
+      });
+    };
+    setButtons(true);
+    const fallback = window.setTimeout(() => setButtons(false), 20000);
 
     function renderWidget() {
       if (cancelled || !containerRef.current || !window.turnstile) return;
@@ -44,9 +60,14 @@ export default function Turnstile({ siteKey }: { siteKey: string }) {
         sitekey: siteKey,
         callback: (token: string) => {
           if (inputRef.current) inputRef.current.value = token;
+          window.clearTimeout(fallback);
+          setButtons(false);
+          setVerified(true);
         },
         "expired-callback": () => {
           if (inputRef.current) inputRef.current.value = "";
+          setButtons(true);
+          setVerified(false);
         },
       });
     }
@@ -67,6 +88,8 @@ export default function Turnstile({ siteKey }: { siteKey: string }) {
 
     return () => {
       cancelled = true;
+      window.clearTimeout(fallback);
+      setButtons(false);
       if (widgetId.current && window.turnstile) {
         try {
           window.turnstile.remove(widgetId.current);
@@ -83,6 +106,11 @@ export default function Turnstile({ siteKey }: { siteKey: string }) {
     <div className="field">
       <div ref={containerRef} />
       <input ref={inputRef} type="hidden" name="cf-turnstile-response" />
+      {!verified && (
+        <div aria-live="polite" style={{ marginTop: 6, fontSize: 12.5, color: "var(--ink-faint)" }}>
+          Checking you&apos;re human — the button unlocks in a moment.
+        </div>
+      )}
     </div>
   );
 }

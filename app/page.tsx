@@ -4,6 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { SiteFooterLinks } from "@/lib/SitePageShell";
+import { getRegion } from "@/lib/region";
 
 export const metadata: Metadata = {
   title: "Ground Truth Estimator — Cost Estimating & Cost Control for Civil Infrastructure",
@@ -31,7 +32,11 @@ export const metadata: Metadata = {
 // Structured data so search engines (and AI answer engines) understand
 // exactly what this is, rather than inferring it from marketing prose.
 // Update the "offers.price" field if/when this stops being free.
-const faqs: { q: string; a: string; link?: { href: string; label: string } }[] = [
+type Faq = { q: string; a: string; link?: { href: string; label: string } };
+
+// Australian wording is the default (and what search engines index); US
+// visitors get US terms. See lib/region.ts.
+const getFaqs = (us: boolean): Faq[] => [
   {
     q: "Is it really free?",
     a: "Yes. Every feature is free while the product is shaped by its first users, with no credit card. Paid plans will come later, mainly for high-volume AI invoice reading. Nothing is ever charged without notice, and early-access workspaces keep everything they've built.",
@@ -43,7 +48,9 @@ const faqs: { q: string; a: string; link?: { href: string; label: string } }[] =
   },
   {
     q: "Can I bring in the rates I already have?",
-    a: "Yes. Import your labour, plant and material rates from Excel, or start from the built-in library of typical civil rates. You can export your estimates and a priced bill of quantities to Excel at any time.",
+    a: us
+      ? "Yes. Import your labor, equipment and material rates from Excel, or start from the built-in library of typical civil rates. You can export your estimates and a priced bid schedule to Excel at any time."
+      : "Yes. Import your labour, plant and material rates from Excel, or start from the built-in library of typical civil rates. You can export your estimates and a priced bill of quantities to Excel at any time.",
   },
   {
     q: "What drawings can I measure from?",
@@ -52,16 +59,20 @@ const faqs: { q: string; a: string; link?: { href: string; label: string } }[] =
   },
   {
     q: "Where is my data stored, and who can see it?",
-    a: "Each company gets one private workspace that nobody outside your organisation can see. Data is stored on Supabase servers in Singapore.",
+    a: us
+      ? "Each company gets one private workspace that nobody outside your organization can see. Data is stored on Supabase servers in Singapore."
+      : "Each company gets one private workspace that nobody outside your organisation can see. Data is stored on Supabase servers in Singapore.",
     link: { href: "/privacy", label: "Privacy policy" },
   },
   {
-    q: "Is it only for Australian work?",
-    a: "It's built for Australian civil work, with AUD and GST, metric units, an ABN-checked supplier register and rates suited to state road authority and council tenders. Other currencies and imperial units are available, and the seismic and flood lookups also cover the United States.",
+    q: us ? "Does it work for US projects?" : "Is it only for Australian work?",
+    a: us
+      ? "Yes. Workspaces can run in US dollars with feet, yards and tons, and the site risk lookups use FEMA flood maps, USGS seismic design values, USDA soil data and BLS price indexes for US sites. The sample project is a US subdivision bid in Wilmington, NC."
+      : "It's built for Australian civil work, with AUD and GST, metric units, an ABN-checked supplier register and rates suited to state road authority and council tenders. Other currencies and imperial units are available, and the seismic and flood lookups also cover the United States.",
   },
 ];
 
-const faqStructuredData = {
+const faqStructuredData = (faqs: Faq[]) => ({
   "@context": "https://schema.org",
   "@type": "FAQPage",
   mainEntity: faqs.map((f) => ({
@@ -69,7 +80,7 @@ const faqStructuredData = {
     name: f.q,
     acceptedAnswer: { "@type": "Answer", text: f.a },
   })),
-};
+});
 
 const structuredData = {
   "@context": "https://schema.org",
@@ -90,7 +101,11 @@ const structuredData = {
 
 // Logged-in users skip the marketing page and go straight to work.
 // Everyone else sees an explainer before being asked to sign up.
-export default async function RootPage() {
+export default async function RootPage({ searchParams }: { searchParams: { region?: string } }) {
+  const us = getRegion(searchParams.region) === "us";
+  const w = (au: string, usText: string) => (us ? usText : au);
+  const faqs = getFaqs(us);
+  const tryHref = us ? "/try?region=us" : "/try";
   const supabase = createClient();
   const {
     data: { user },
@@ -111,7 +126,7 @@ export default async function RootPage() {
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqStructuredData) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqStructuredData(faqs)) }}
       />
 
       <header className="landing-nav home-nav">
@@ -128,7 +143,7 @@ export default async function RootPage() {
         </nav>
         <nav className="landing-nav-links" aria-label="Account">
           <Link href="/login">Log in</Link>
-          <Link href="/try" className="btn btn-primary btn-sm">
+          <Link href={tryHref} className="btn btn-primary btn-sm">
             Try it free
           </Link>
         </nav>
@@ -137,18 +152,18 @@ export default async function RootPage() {
       <section className="home-hero">
         <div className="home-hero-inner">
           <div className="home-hero-copy">
-            <p className="home-hero-eyebrow">Built for civil contractors &amp; quantity surveyors</p>
+            <p className="home-hero-eyebrow">Built for civil contractors &amp; {w("quantity surveyors", "estimators")}</p>
             <h1>
               Build estimates from the ground up — not from a <span className="nowrap">gut-feel</span>{" "}
-              <span className="nowrap">per-metre</span> rate.
+              <span className="nowrap">{w("per-metre", "per-foot")}</span> rate.
             </h1>
             <p className="home-hero-lead">
-              First-principles cost estimating and cost control for civil infrastructure. Labour,
-              plant, and material rates assemble into build-ups, get stress-tested against a real
+              First-principles cost estimating and cost control for civil infrastructure.{" "}
+              {w("Labour, plant,", "Labor, equipment,")} and material rates assemble into build-ups, get stress-tested against a real
               risk register, then carry through to actual cost and earned value once work starts.
             </p>
             <div className="home-hero-cta">
-              <Link href="/try" className="btn btn-primary">
+              <Link href={tryHref} className="btn btn-primary">
                 Try it free — no sign-up
               </Link>
               <Link href="/signup" className="btn">
@@ -198,11 +213,22 @@ export default async function RootPage() {
         <span className="home-sources-label">Site risk lookups use public data from</span>
         <ul>
           <li>Open-Meteo weather history</li>
-          <li>Geoscience Australia</li>
-          <li>CSIRO soils</li>
-          <li>USGS seismic</li>
-          <li>FEMA flood maps</li>
-          <li>ABN Lookup</li>
+          {us ? (
+            <>
+              <li>USGS seismic</li>
+              <li>FEMA flood maps</li>
+              <li>USDA soil survey</li>
+              <li>BLS price indexes</li>
+            </>
+          ) : (
+            <>
+              <li>Geoscience Australia</li>
+              <li>CSIRO soils</li>
+              <li>USGS seismic</li>
+              <li>FEMA flood maps</li>
+              <li>ABN Lookup</li>
+            </>
+          )}
         </ul>
       </section>
 
@@ -215,7 +241,7 @@ export default async function RootPage() {
             <span className="home-step-num">01</span>
             <h3>Build your rates</h3>
             <p>
-              Set up crews, plant and materials once, or import the rates you already keep in Excel. Every rate is
+              Set up crews, {w("plant", "equipment")} and materials once, or import the rates you already keep in Excel. Every rate is
               built from real resources and output, so you can see exactly where the number comes from.
             </p>
           </li>
@@ -234,7 +260,7 @@ export default async function RootPage() {
             <h3>Track cost once you win</h3>
             <p>
               Log actual cost against the same rates, record progress, and watch earned value and variance as the
-              job runs. That record is exactly what cost-plus and day-works jobs need.
+              job runs. That record is exactly what cost-plus and {w("day-works", "T&M")} jobs need.
             </p>
           </li>
         </ol>
@@ -254,8 +280,8 @@ export default async function RootPage() {
               </p>
               <ul className="home-callouts">
                 <li><b>Direct cost to contract price</b> Risk allowance and margin shown as separate lines</li>
-                <li><b>Cost by work category</b> Earthworks, pavements, drainage and structures at a glance</li>
-                <li><b>Labour, plant and materials</b> The resource split behind every rate</li>
+                <li><b>Cost by work category</b> {w("Earthworks, pavements", "Earthwork, paving")}, drainage and structures at a glance</li>
+                <li><b>{w("Labour, plant and materials", "Labor, equipment and materials")}</b> The resource split behind every rate</li>
                 <li><b>Price range</b> Best case, expected and worst case from the risk simulation</li>
               </ul>
             </div>
@@ -302,12 +328,12 @@ export default async function RootPage() {
               <h3>Stay on budget once the job is won</h3>
               <p>
                 The estimate becomes the budget. Log progress and actual cost against the same line items, and see
-                drift early. That record is what cost-plus and day-works jobs need.
+                drift early. That record is what cost-plus and {w("day-works", "T&M")} jobs need.
               </p>
               <ul className="home-callouts">
                 <li><b>Budget, earned value, actual cost</b> The three numbers that tell you where the job stands</li>
                 <li><b>% complete per line item</b> Entered as work happens on site</li>
-                <li><b>Programme and positions</b> Planned value from the programme, for schedule and cost variance</li>
+                <li><b>{w("Programme and positions", "Schedule and positions")}</b> Planned value from the {w("programme", "schedule")}, for schedule and cost variance</li>
               </ul>
             </div>
             <figure className="home-frame">
@@ -338,14 +364,14 @@ export default async function RootPage() {
           width={1280}
           height={720}
         >
-          A short walkthrough: build a rate from crews and plant, price the risks, roll up to a contract price, then track
+          A short walkthrough: build a rate from crews and {w("plant", "equipment")}, price the risks, roll up to a contract price, then track
           earned value on site.
         </video>
       </section>
 
       <div className="home-section home-section-head" id="features">
         <p className="home-section-eyebrow">Features</p>
-        <h2>Everything from tender to final cost</h2>
+        <h2>Everything from {w("tender", "bid")} to final cost</h2>
       </div>
       <section className="landing-features" aria-label="Features">
         <div className="feature-card" style={{ borderTopColor: "var(--cat-earth)" }}>
@@ -354,8 +380,8 @@ export default async function RootPage() {
           </span>
           <h3>Your own rates, reused everywhere</h3>
           <p>
-            Import the rates you already keep in Excel, or start from a library of typical
-            Australian civil rates. Every project draws from the same source, so estimates stay
+            Import the rates you already keep in Excel, or start from a library of typical{" "}
+            {w("Australian", "US")} civil rates. Every project draws from the same source, so estimates stay
             consistent as your real costs change.
           </p>
         </div>
@@ -378,7 +404,7 @@ export default async function RootPage() {
           </span>
           <h3>Costs built from first principles</h3>
           <p>
-            Every line item is assembled from its actual labour, plant, and material
+            Every line item is assembled from its actual {w("labour, plant,", "labor, equipment,")} and material
             components — not typed in as a lump sum you can&apos;t defend later.
           </p>
         </div>
@@ -401,9 +427,9 @@ export default async function RootPage() {
           </span>
           <h3>See where the number comes from</h3>
           <p>
-            A stacked breakdown of labour, plant, material, and markup for every
+            A stacked breakdown of {w("labour, plant,", "labor, equipment,")} material, and markup for every
             project, so you can explain and defend a price at a glance, then export a priced
-            Bill of Quantities to Excel for your tender.
+            {w("Bill of Quantities", "bid schedule")} to Excel for your {w("tender", "bid")}.
           </p>
         </div>
 
@@ -415,14 +441,14 @@ export default async function RootPage() {
           <p>
             Every risk in the register feeds a simulation of thousands of possible
             outcomes, giving you a best case, an expected case, and a worst case — a
-            credible range for a client or tender panel, not one number that quietly
+            credible range for a client or {w("tender panel", "owner")}, not one number that quietly
             hides the uncertainty.
           </p>
         </div>
 
         <div className="feature-card" style={{ borderTopColor: "var(--cat-earth)" }}>
           <span className="feature-tag" style={{ color: "var(--cat-earth)" }}>
-            Programme &amp; Positions
+            {w("Programme", "Schedule")} &amp; Positions
           </span>
           <h3>Schedule the work, register who&apos;s running it</h3>
           <p>
@@ -439,9 +465,9 @@ export default async function RootPage() {
           </span>
           <h3>Track real cost and progress, not just the estimate</h3>
           <p>
-            Log real Labour, Plant, Material, and Subcontract cost against the same
+            Log real {w("Labour, Plant,", "Labor, Equipment,")} Material, and Subcontract cost against the same
             Rate Library used in the estimate, record % complete as work happens, and
-            see Earned Value and Actual Cost — so the number you defended at tender
+            see Earned Value and Actual Cost — so the number you defended at {w("tender", "bid time")}
             keeps being checked against the job.
           </p>
         </div>
@@ -456,8 +482,8 @@ export default async function RootPage() {
             <span role="columnheader">With Ground Truth</span>
           </div>
           <div className="home-compare-row" role="row">
-            <span role="cell">Per-metre rates copied from the last job</span>
-            <span role="cell">Rates built from crews, plant and output you can show line by line</span>
+            <span role="cell">{w("Per-metre", "Per-foot")} rates copied from the last job</span>
+            <span role="cell">Rates built from crews, {w("plant", "equipment")} and output you can show line by line</span>
           </div>
           <div className="home-compare-row" role="row">
             <span role="cell">A flat 10% contingency added at the end</span>
@@ -486,7 +512,7 @@ export default async function RootPage() {
           <div className="home-trust-item">
             <span className="home-trust-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h6M17 14l3 3-3 3M20 17h-6" /></svg></span>
             <h3>First-principles estimating</h3>
-            <p>Every rate is built from crews, plant, materials and output, so you can show how the number was made.</p>
+            <p>Every rate is built from crews, {w("plant", "equipment")}, materials and output, so you can show how the number was made.</p>
           </div>
           <div className="home-trust-item">
             <span className="home-trust-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20L12 3zM12 10v4M12 17.5v.5" /></svg></span>
@@ -496,7 +522,7 @@ export default async function RootPage() {
           <div className="home-trust-item">
             <span className="home-trust-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6" /></svg></span>
             <h3>Estimate-to-actual control</h3>
-            <p>The tender budget carries straight into progress, actual cost and earned value once you win.</p>
+            <p>The {w("tender", "bid")} budget carries straight into progress, actual cost and earned value once you win.</p>
           </div>
         </div>
       </section>
@@ -523,10 +549,10 @@ export default async function RootPage() {
         <h2>See it on a real project first.</h2>
         <p>
           Open the sample civil project, change the rates and risks, and watch the price move.
-          When you&apos;re ready, bring in your own rates and estimate your next tender.
+          When you&apos;re ready, bring in your own rates and estimate your next {w("tender", "bid")}.
         </p>
         <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
-          <Link href="/try" className="btn btn-primary">
+          <Link href={tryHref} className="btn btn-primary">
             Try it free — no sign-up
           </Link>
           <Link href="/signup" className="btn">

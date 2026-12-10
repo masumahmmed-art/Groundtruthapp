@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import Turnstile from "@/lib/Turnstile";
+import { getRegion } from "@/lib/region";
 import { startGuest } from "./actions";
 
 const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "";
@@ -16,14 +16,8 @@ export const metadata: Metadata = {
 };
 
 export default async function TryPage({ searchParams }: { searchParams: { error?: string; region?: string } }) {
-  // US visitors (by ?region=us, or Vercel's IP country header) get the US sample project.
-  const country = headers().get("x-vercel-ip-country") || "";
-  const region =
-    searchParams.region === "us" || searchParams.region === "au"
-      ? searchParams.region
-      : country === "US"
-        ? "us"
-        : "au";
+  // US visitors (by ?region=us, or a US IP) get the US sample project.
+  const region = getRegion(searchParams.region);
 
   const supabase = createClient();
   const {
@@ -37,7 +31,7 @@ export default async function TryPage({ searchParams }: { searchParams: { error?
         <div className="mark">GT</div>
         <h1>Try it with a sample project</h1>
         <p className="lead">
-          Open a working civil project — rates, build-ups, risk register, programme and earned value — and change
+          Open a working civil project — rates, build-ups, risk register, {region === "us" ? "schedule" : "programme"} and earned value — and change
           anything you like. No email, no sign-up.
         </p>
         <ul className="hint" style={{ margin: "0 0 16px", paddingLeft: 18, lineHeight: 1.6 }}>
