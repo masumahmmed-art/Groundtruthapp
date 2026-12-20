@@ -1,5 +1,7 @@
 "use client";
 
+import HowItWorks from "@/lib/HowItWorks";
+import DeleteButton from "@/lib/DeleteButton";
 import { useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type {
@@ -470,12 +472,15 @@ export default function SummaryTab({
         <td className="num" style={{ width: 110 }}>
           {mkKey && (
             <>
-              <input
-                type="number" className="mono" step="0.1"
-                value={markups[mkKey]}
-                onChange={(e) => changeMarkup(mkKey, parseFloat(e.target.value) || 0)}
-                onBlur={persistMarkups}
-              /> %
+              <span className="input-suffix">
+                <input
+                  type="number" className="mono" step="0.1"
+                  value={markups[mkKey]}
+                  onChange={(e) => changeMarkup(mkKey, parseFloat(e.target.value) || 0)}
+                  onBlur={persistMarkups}
+                />
+                <span aria-hidden="true">%</span>
+              </span>
             </>
           )}
         </td>
@@ -489,7 +494,7 @@ export default function SummaryTab({
       <div className="titleblock">
         <div>
           <h2 style={{ fontSize: 20 }}>{isClient ? "Client Estimate Summary" : "Estimate Summary"}</h2>
-          <div className="meta">{project.name} · {project.location}</div>
+          <div className="meta print-only">{project.name} · {project.location}</div>
         </div>
         <div className="stamp">{project.project_date}<br />Prepared by {project.prepared_by || "—"}</div>
       </div>
@@ -521,11 +526,13 @@ export default function SummaryTab({
           <span className="hint">{RISK_SIMULATION_ITERATIONS.toLocaleString()} simulated outcomes of the risk register</span>
         </div>
         <div className="card" style={{ padding: "18px 22px" }}>
-          <p style={{ marginTop: 0, fontSize: 12.5, color: "var(--ink-soft)" }}>
-            Each risk in the register either happens, at its stated probability, or it doesn&apos;t — rather than
-            blending that into a single number, this simulates many versions of the project and reads off the
-            spread. Use it to show a client or tender/bid panel a defensible range, not just one point figure.
-          </p>
+          <HowItWorks>
+            <p style={{ marginTop: 0, fontSize: 12.5, color: "var(--ink-soft)" }}>
+              Each risk in the register either happens, at its stated probability, or it doesn&apos;t — rather than
+              blending that into a single number, this simulates many versions of the project and reads off the
+              spread. Use it to show a client or tender/bid panel a defensible range, not just one point figure.
+            </p>
+          </HowItWorks>
           <div className="card rate-table-wrap" style={{ boxShadow: "none", border: "1px solid var(--line)" }}>
             <table className="markup-table">
               <thead>
@@ -605,10 +612,12 @@ export default function SummaryTab({
                   onBlur={(e) => setDurationWeeks(parseFloat(e.target.value) || 0)}
                 />
               </div>
-              <p className="hint" style={{ marginBottom: 10 }}>
-                Fixed items are a one-off cost. Time-related items are a $/week rate multiplied by the duration above —
-                so extending the programme automatically extends items like site supervision or temporary services.
-              </p>
+              <HowItWorks>
+                <p className="hint" style={{ marginBottom: 10 }}>
+                  Fixed items are a one-off cost. Time-related items are a $/week rate multiplied by the duration above —
+                  so extending the programme automatically extends items like site supervision or temporary services.
+                </p>
+              </HowItWorks>
 
               <div className="card rate-table-wrap" style={{ boxShadow: "none", border: "1px solid var(--line)", padding: 12, marginBottom: 14 }}>
                 <div style={{ fontSize: 12.5, fontWeight: 600, marginBottom: 8 }}>
@@ -666,10 +675,12 @@ export default function SummaryTab({
                     </tr>
                   </tbody>
                 </table>
-                <p className="hint" style={{ marginTop: 8, marginBottom: 0 }}>
-                  Pick a common role (or type your own), set its weekly rate, and it's added below as a time-related
-                  item under Site management &amp; supervision — ready to fine-tune or re-categorise if needed.
-                </p>
+                <HowItWorks>
+                  <p className="hint" style={{ marginTop: 8, marginBottom: 0 }}>
+                    Pick a common role (or type your own), set its weekly rate, and it's added below as a time-related
+                    item under Site management &amp; supervision — ready to fine-tune or re-categorise if needed.
+                  </p>
+                </HowItWorks>
               </div>
 
               <div className="card rate-table-wrap" style={{ boxShadow: "none", border: "1px solid var(--line)", padding: 12, marginBottom: 14 }}>
@@ -714,11 +725,13 @@ export default function SummaryTab({
                     </tr>
                   </tbody>
                 </table>
-                <p className="hint" style={{ marginTop: 8, marginBottom: 0 }}>
-                  Covers insurances, bonds &amp; guarantees, permits, and mobilisation-type pay items — each is added
-                  with a sensible default category and Fixed/$-per-week type, which you can still change below like
-                  any other row.
-                </p>
+                <HowItWorks>
+                  <p className="hint" style={{ marginTop: 8, marginBottom: 0 }}>
+                    Covers insurances, bonds &amp; guarantees, permits, and mobilisation-type pay items — each is added
+                    with a sensible default category and Fixed/$-per-week type, which you can still change below like
+                    any other row.
+                  </p>
+                </HowItWorks>
               </div>
 
               <div className="card rate-table-wrap" style={{ boxShadow: "none", border: "1px solid var(--line)" }}>
@@ -780,7 +793,7 @@ export default function SummaryTab({
                         </td>
                         <td className="num mono">{formatMoney(preliminaryItemTotal(it, durationWeeks), currency)}</td>
                         <td>
-                          <button className="btn btn-ghost btn-sm btn-danger" title="Remove item" onClick={() => removePreliminaryItem(it.id)}>✕</button>
+                          <DeleteButton title="Remove item" message={<>Remove <b>{it.description || "this item"}</b>?</>} confirmLabel="Remove" onConfirm={() => removePreliminaryItem(it.id)} />
                         </td>
                       </tr>
                     ))}
@@ -836,11 +849,13 @@ export default function SummaryTab({
                   onBlur={(e) => setClientCostDurationWeeks(parseFloat(e.target.value) || 0)}
                 />
               </div>
-              <p className="hint" style={{ marginBottom: 10 }}>
-                Kept separate from the contractor's construction duration above, since the client's own administration
-                usually spans more than just the construction period — concept, design, delivery and finalisation.
-                Fixed items are a one-off cost; time-related items are a $/week rate × this duration.
-              </p>
+              <HowItWorks>
+                <p className="hint" style={{ marginBottom: 10 }}>
+                  Kept separate from the contractor's construction duration above, since the client's own administration
+                  usually spans more than just the construction period — concept, design, delivery and finalisation.
+                  Fixed items are a one-off cost; time-related items are a $/week rate × this duration.
+                </p>
+              </HowItWorks>
 
               <div className="card rate-table-wrap" style={{ boxShadow: "none", border: "1px solid var(--line)", padding: 12, marginBottom: 14 }}>
                 <div style={{ fontSize: 12.5, fontWeight: 600, marginBottom: 8 }}>
@@ -946,10 +961,12 @@ export default function SummaryTab({
                     </tr>
                   </tbody>
                 </table>
-                <p className="hint" style={{ marginTop: 8, marginBottom: 0 }}>
-                  Covers approvals, investigations, design and property-acquisition type pay items — each is added
-                  with a sensible default category and Fixed/$-per-week type, which you can still change below.
-                </p>
+                <HowItWorks>
+                  <p className="hint" style={{ marginTop: 8, marginBottom: 0 }}>
+                    Covers approvals, investigations, design and property-acquisition type pay items — each is added
+                    with a sensible default category and Fixed/$-per-week type, which you can still change below.
+                  </p>
+                </HowItWorks>
               </div>
 
               <div className="card rate-table-wrap" style={{ boxShadow: "none", border: "1px solid var(--line)" }}>
@@ -1011,7 +1028,7 @@ export default function SummaryTab({
                         </td>
                         <td className="num mono">{formatMoney(clientCostItemTotal(it, clientCostDurationWeeks), currency)}</td>
                         <td>
-                          <button className="btn btn-ghost btn-sm btn-danger" title="Remove item" onClick={() => removeClientCostItem(it.id)}>✕</button>
+                          <DeleteButton title="Remove item" message={<>Remove <b>{it.description || "this item"}</b>?</>} confirmLabel="Remove" onConfirm={() => removeClientCostItem(it.id)} />
                         </td>
                       </tr>
                     ))}

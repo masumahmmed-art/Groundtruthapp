@@ -1,5 +1,7 @@
 "use client";
 
+import HowItWorks from "@/lib/HowItWorks";
+import DeleteButton from "@/lib/DeleteButton";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { InvestigationLevel, ProjectRow, RiskCategory, RiskItemRow, SiteNature } from "@/lib/types";
@@ -272,7 +274,7 @@ export default function RiskTab({
       <div className="titleblock">
         <div>
           <h2 style={{ fontSize: 20 }}>Risk & Location</h2>
-          <div className="meta">Itemised risk register (probability × cost impact) plus site &amp; investigation risk, weather, geotechnical, flood, seismic, and market / price escalation lookups for the site.</div>
+          <div className="meta">Your risk register, plus site, weather, ground, flood, seismic and price lookups for the location.</div>
         </div>
         <div className="stamp">
           Risk allowance
@@ -286,18 +288,20 @@ export default function RiskTab({
           <h3>Risk register</h3>
           <button className="btn btn-sm" onClick={() => addRisk()}>+ Add risk</button>
         </div>
-        <div className="hint" style={{ marginBottom: 10 }}>
-          Min/Max are optional — leave them blank to use a single fixed cost impact. Fill them in for a 3-point
-          estimate (min / likely / max), and the Summary tab's risk-adjusted price range will sample from that
-          spread instead of treating the impact as one fixed number.
-        </div>
+        <HowItWorks>
+          <div className="hint" style={{ marginBottom: 10 }}>
+            Min/Max are optional — leave them blank to use a single fixed cost impact. Fill them in for a 3-point
+            estimate (min / likely / max), and the Summary tab's risk-adjusted price range will sample from that
+            spread instead of treating the impact as one fixed number.
+          </div>
+        </HowItWorks>
         <div className="card rate-table-wrap">
           <table>
             <thead>
               <tr>
                 <th style={{ width: 130 }}>Category</th>
-                <th>Description</th>
-                <th className="num" style={{ width: 90 }}>Probability</th>
+                <th style={{ minWidth: 240 }}>Description</th>
+                <th className="num" style={{ width: 96 }}>Probability</th>
                 <th className="num" style={{ width: 100 }}>Impact (likely)</th>
                 <th className="num" style={{ width: 90 }}>Min</th>
                 <th className="num" style={{ width: 90 }}>Max</th>
@@ -330,12 +334,15 @@ export default function RiskTab({
                     />
                   </td>
                   <td className="num">
-                    <input
-                      type="number" className="mono" min={0} max={100} step={1}
-                      value={r.probability}
-                      onChange={(e) => updateLocal(r.id, { probability: parseFloat(e.target.value) || 0 })}
-                      onBlur={(e) => persist(r.id, { probability: parseFloat(e.target.value) || 0 })}
-                    /> %
+                    <span className="input-suffix">
+                      <input
+                        type="number" className="mono" min={0} max={100} step={1}
+                        value={r.probability}
+                        onChange={(e) => updateLocal(r.id, { probability: parseFloat(e.target.value) || 0 })}
+                        onBlur={(e) => persist(r.id, { probability: parseFloat(e.target.value) || 0 })}
+                      />
+                      <span aria-hidden="true">%</span>
+                    </span>
                   </td>
                   <td className="num">
                     <input
@@ -364,7 +371,7 @@ export default function RiskTab({
                     />
                   </td>
                   <td className="num mono">{formatMoney(riskAllowance(r), currency)}</td>
-                  <td><button className="btn btn-ghost btn-sm btn-danger" onClick={() => removeRisk(r.id)}>✕</button></td>
+                  <td><DeleteButton title="Delete risk" message={<>Delete the risk <b>{r.description || "with no description"}</b>?</>} onConfirm={() => removeRisk(r.id)} /></td>
                 </tr>
               ))}
             </tbody>
@@ -498,7 +505,7 @@ export default function RiskTab({
         </div>
         <div className="card" style={{ padding: 18 }}>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "flex-end", marginBottom: 14 }}>
-            <button className="btn btn-primary" onClick={checkWeather} disabled={loading}>
+            <button className="btn" onClick={checkWeather} disabled={loading}>
               {loading ? "Checking…" : "Check weather risk"}
             </button>
           </div>
@@ -587,7 +594,7 @@ export default function RiskTab({
         </div>
         <div className="card" style={{ padding: 18 }}>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "flex-end", marginBottom: 14 }}>
-            <button className="btn btn-primary" onClick={checkGeotech} disabled={geoLoading}>
+            <button className="btn" onClick={checkGeotech} disabled={geoLoading}>
               {geoLoading ? "Checking…" : "Check soil / geotechnical risk"}
             </button>
           </div>
@@ -640,7 +647,7 @@ export default function RiskTab({
         </div>
         <div className="card" style={{ padding: 18 }}>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "flex-end", marginBottom: 14 }}>
-            <button className="btn btn-primary" onClick={checkFlood} disabled={floodLoading}>
+            <button className="btn" onClick={checkFlood} disabled={floodLoading}>
               {floodLoading ? "Checking…" : "Check flood risk"}
             </button>
           </div>
@@ -693,7 +700,7 @@ export default function RiskTab({
         </div>
         <div className="card" style={{ padding: 18 }}>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "flex-end", marginBottom: 14 }}>
-            <button className="btn btn-primary" onClick={checkSeismic} disabled={seismicLoading}>
+            <button className="btn" onClick={checkSeismic} disabled={seismicLoading}>
               {seismicLoading ? "Checking…" : "Check seismic risk"}
             </button>
           </div>
@@ -746,7 +753,7 @@ export default function RiskTab({
         </div>
         <div className="card" style={{ padding: 18 }}>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "flex-end", marginBottom: 14 }}>
-            <button className="btn btn-primary" onClick={checkMarket} disabled={marketLoading}>
+            <button className="btn" onClick={checkMarket} disabled={marketLoading}>
               {marketLoading ? "Checking…" : "Check market / price escalation risk"}
             </button>
           </div>

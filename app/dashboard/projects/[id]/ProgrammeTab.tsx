@@ -1,5 +1,6 @@
 "use client";
 
+import HowItWorks from "@/lib/HowItWorks";
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { CategoryRow, LineItemRow, ProjectRow, ProgrammeSnapshotCategoryRow, ProgrammeSnapshotRow, RateItemRow } from "@/lib/types";
@@ -152,7 +153,7 @@ export default function ProgrammeTab({
       <div className="titleblock">
         <div>
           <h2 style={{ fontSize: 20 }}>Programme</h2>
-          <div className="meta">{project.name} · {project.location}</div>
+          <div className="meta print-only">{project.name} · {project.location}</div>
         </div>
         <div className="stamp">
           {scheduledCount} of {categories.length} categories scheduled
@@ -172,11 +173,13 @@ export default function ProgrammeTab({
       <div className="section">
         <div className="section-head"><h3>Import from Primavera P6</h3><span className="hint">Re-import monthly to keep the plan current</span></div>
         <div className="card" style={{ padding: "14px 22px", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
-          <p style={{ margin: 0, fontSize: 12.5, color: "var(--ink-soft)" }}>
-            Upload a .xer export to set (or update) each category's planned dates in one go instead of typing them in
-            below. Every import is saved as a dated snapshot — see Schedule history further down — so you can compare
-            how the programme has moved between imports.
-          </p>
+          <HowItWorks>
+            <p style={{ margin: 0, fontSize: 12.5, color: "var(--ink-soft)" }}>
+              Upload a .xer export to set (or update) each category's planned dates in one go instead of typing them in
+              below. Every import is saved as a dated snapshot — see Schedule history further down — so you can compare
+              how the programme has moved between imports.
+            </p>
+          </HowItWorks>
           <button className="btn btn-primary" onClick={() => setShowImport(true)}>⇪ Import .xer</button>
         </div>
       </div>
@@ -184,19 +187,21 @@ export default function ProgrammeTab({
       <div className="section">
         <div className="section-head"><h3>Schedule each category</h3><span className="hint">A one-time setup, refine any time as the programme changes</span></div>
         <div className="card" style={{ padding: "14px 22px" }}>
-          <p style={{ marginTop: 0, fontSize: 12.5, color: "var(--ink-soft)" }}>
-            Give each category a planned start and end date so Earned Value can compare progress against a realistic
-            time-phased budget instead of an even spread. Any category left unscheduled is still included — its
-            budget is simply spread evenly across the whole programme window below until you set its dates.
-          </p>
-          <p style={{ fontSize: 12.5, color: "var(--ink-soft)" }}>
-            <b>Predecessor</b> links one category to another, Microsoft-Project style: set it and this category's
-            planned start is calculated automatically as the day after the predecessor's planned end (plus any{" "}
-            <b>Lag</b> — extra days to wait, or a negative number to overlap). Only the start date is linked this way
-            — you still set each category's own end date directly, so a shift upstream moves a start date but never
-            silently changes anyone's duration. <b>Duration</b> is just a read-out of the days between a category's
-            own start and end.
-          </p>
+          <HowItWorks>
+            <p style={{ marginTop: 0, fontSize: 12.5, color: "var(--ink-soft)" }}>
+              Give each category a planned start and end date so Earned Value can compare progress against a realistic
+              time-phased budget instead of an even spread. Any category left unscheduled is still included — its
+              budget is simply spread evenly across the whole programme window below until you set its dates.
+            </p>
+            <p style={{ fontSize: 12.5, color: "var(--ink-soft)" }}>
+              <b>Predecessor</b> links one category to another, Microsoft-Project style: set it and this category's
+              planned start is calculated automatically as the day after the predecessor's planned end (plus any{" "}
+              <b>Lag</b> — extra days to wait, or a negative number to overlap). Only the start date is linked this way
+              — you still set each category's own end date directly, so a shift upstream moves a start date but never
+              silently changes anyone's duration. <b>Duration</b> is just a read-out of the days between a category's
+              own start and end.
+            </p>
+          </HowItWorks>
           <div className="card rate-table-wrap" style={{ boxShadow: "none", border: "1px solid var(--line)", maxHeight: 360, overflowY: "auto" }}>
             <table>
               <thead>
@@ -321,12 +326,14 @@ export default function ProgrammeTab({
             <div className="empty">Set at least one category's planned start and end date above to see a time-phased Planned Value schedule.</div>
           ) : (
             <>
-              <p className="hint" style={{ marginBottom: 14 }}>
-                This is deliberately different from the Cash Flow section on the Summary/Dashboard tabs — Cash Flow
-                spreads the whole Total Project Cost (including overhead, margin and tax) evenly, for a billing
-                forecast. Planned Value spreads only the direct-cost budget, phased to when each category is actually
-                scheduled, so it can be compared against real progress for Earned Value.
-              </p>
+              <HowItWorks>
+                <p className="hint" style={{ marginBottom: 14 }}>
+                  This is deliberately different from the Cash Flow section on the Summary/Dashboard tabs — Cash Flow
+                  spreads the whole Total Project Cost (including overhead, margin and tax) evenly, for a billing
+                  forecast. Planned Value spreads only the direct-cost budget, phased to when each category is actually
+                  scheduled, so it can be compared against real progress for Earned Value.
+                </p>
+              </HowItWorks>
               <div className="card rate-table-wrap" style={{ boxShadow: "none", border: "1px solid var(--line)" }}>
                 <table>
                   <thead>

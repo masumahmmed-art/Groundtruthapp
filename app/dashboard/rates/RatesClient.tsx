@@ -1,5 +1,6 @@
 "use client";
 
+import DeleteButton from "@/lib/DeleteButton";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { RateItemRow, RateKind } from "@/lib/types";
@@ -214,9 +215,7 @@ export default function RatesClient({
                           </button>
                         </td>
                         <td>
-                          <button className="btn btn-ghost btn-sm btn-danger" title="Remove rate" onClick={() => removeRow(r.id)}>
-                            ✕
-                          </button>
+                          <DeleteButton title="Delete rate" message={<>Delete <b>{r.name || "this rate"}</b> from the Rate Library? Line items that use it will show no rate for it.</>} onConfirm={() => removeRow(r.id)} />
                         </td>
                       </tr>
                     );

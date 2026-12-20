@@ -1,5 +1,7 @@
 "use client";
 
+import HowItWorks from "@/lib/HowItWorks";
+import DeleteButton from "@/lib/DeleteButton";
 import { useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type {
@@ -182,7 +184,7 @@ export default function ActualsTab({
       <div className="titleblock">
         <div>
           <h2 style={{ fontSize: 20 }}>Actuals</h2>
-          <div className="meta">Real spend — the Direct and Indirect Job Cost ledgers. See the Earned Value tab for progress and cost/schedule performance.</div>
+          <div className="meta">What has actually been spent, against the budget.</div>
         </div>
         <div className="stamp">
           Total Actual Cost
@@ -202,15 +204,17 @@ export default function ActualsTab({
           <h3>Direct Job Cost — actual ledger</h3>
           <button className="btn btn-sm" onClick={addActualCost}>+ Add entry</button>
         </div>
-        <div className="hint" style={{ marginBottom: 10 }}>
-          For Labour, Plant, and Material, pick a Rate Library item and a quantity — the amount is calculated from
-          the same rates used in the estimate, the same way a line item's build-up works. That calculated amount
-          can still be corrected directly if what actually happened differs from the Rate Library (a one-off
-          higher rate, a discount, and so on) — just bear in mind that changing the quantity afterwards
-          recalculates the amount from the rate again, overwriting a manual correction. Pick "Manual amount"
-          instead for anything that doesn't fit a rate item at all. Subcontract is always a typed amount, with its
-          description field doubling as an invoice number.
-        </div>
+        <HowItWorks>
+          <div className="hint" style={{ marginBottom: 10 }}>
+            For Labour, Plant, and Material, pick a Rate Library item and a quantity — the amount is calculated from
+            the same rates used in the estimate, the same way a line item's build-up works. That calculated amount
+            can still be corrected directly if what actually happened differs from the Rate Library (a one-off
+            higher rate, a discount, and so on) — just bear in mind that changing the quantity afterwards
+            recalculates the amount from the rate again, overwriting a manual correction. Pick "Manual amount"
+            instead for anything that doesn't fit a rate item at all. Subcontract is always a typed amount, with its
+            description field doubling as an invoice number.
+          </div>
+        </HowItWorks>
         <div className="card rate-table-wrap" style={{ maxHeight: 420, overflowY: "auto", marginBottom: 14 }}>
           <table className="table-fixed">
             <thead>
@@ -311,7 +315,7 @@ export default function ActualsTab({
                         onBlur={(e) => persistCost(r.id, { description: e.target.value })}
                       />
                     </td>
-                    <td><button className="btn btn-ghost btn-sm btn-danger" onClick={() => removeActualCost(r.id)}>✕</button></td>
+                    <td><DeleteButton title="Delete cost entry" message="Delete this cost entry? Actual cost and earned value update straight away." onConfirm={() => removeActualCost(r.id)} /></td>
                   </tr>
                 );
               })}
@@ -415,7 +419,7 @@ export default function ActualsTab({
                       onBlur={(e) => persistHours(r.id, { description: e.target.value })}
                     />
                   </td>
-                  <td><button className="btn btn-ghost btn-sm btn-danger" onClick={() => removeActualHours(r.id)}>✕</button></td>
+                  <td><DeleteButton title="Delete hours entry" message="Delete this hours entry?" onConfirm={() => removeActualHours(r.id)} /></td>
                 </tr>
               ))}
             </tbody>

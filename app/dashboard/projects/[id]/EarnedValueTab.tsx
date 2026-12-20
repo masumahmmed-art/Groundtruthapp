@@ -1,5 +1,6 @@
 "use client";
 
+import HowItWorks from "@/lib/HowItWorks";
 import { useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type {
@@ -92,11 +93,13 @@ export default function EarnedValueTab({
 
       <div className="section">
         <div className="section-head"><h3>Progress</h3><span className="hint">% complete per line item drives Earned Value</span></div>
-        <div className="hint" style={{ marginBottom: 10 }}>
-          Update each line item's % complete as work happens on site. Earned Value (EV) is that line item's full
-          budgeted total × its % complete — this is what gets compared against Planned Value (on the Programme tab)
-          and Actual Cost (from the Actuals tab) for schedule and cost variance.
-        </div>
+        <HowItWorks>
+          <div className="hint" style={{ marginBottom: 10 }}>
+            Update each line item's % complete as work happens on site. Earned Value (EV) is that line item's full
+            budgeted total × its % complete — this is what gets compared against Planned Value (on the Programme tab)
+            and Actual Cost (from the Actuals tab) for schedule and cost variance.
+          </div>
+        </HowItWorks>
         <div className="card rate-table-wrap" style={{ maxHeight: 500, overflowY: "auto" }}>
           <table>
             <thead>
@@ -118,11 +121,14 @@ export default function EarnedValueTab({
                   <td className="label-cell">{it.description}</td>
                   <td className="num mono">{formatMoney(itemLineTotal(rates, it), currency)}</td>
                   <td className="num">
-                    <input
-                      type="number" className="mono" min={0} max={100} step={1}
-                      value={it.percent_complete ?? 0}
-                      onChange={(e) => changePercentComplete(it.id, e.target.value)}
-                    /> %
+                    <span className="input-suffix">
+                      <input
+                        type="number" className="mono" min={0} max={100} step={1}
+                        value={it.percent_complete ?? 0}
+                        onChange={(e) => changePercentComplete(it.id, e.target.value)}
+                      />
+                      <span aria-hidden="true">%</span>
+                    </span>
                   </td>
                   <td className="num mono">{formatMoney(lineItemEarnedValue(rates, it), currency)}</td>
                 </tr>

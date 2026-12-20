@@ -1,5 +1,6 @@
 "use client";
 
+import DeleteButton from "@/lib/DeleteButton";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -604,9 +605,7 @@ export default function ReviewClient({
                     </td>
                     <td>
                       {!locked && (
-                        <button className="btn btn-ghost btn-sm btn-danger" title="Remove line" onClick={() => removeLine(l.id)}>
-                          ✕
-                        </button>
+                        <DeleteButton title="Remove line" message="Remove this invoice line?" confirmLabel="Remove" onConfirm={() => removeLine(l.id)} />
                       )}
                     </td>
                   </tr>

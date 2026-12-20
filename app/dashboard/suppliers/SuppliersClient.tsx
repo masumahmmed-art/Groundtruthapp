@@ -1,5 +1,6 @@
 "use client";
 
+import DeleteButton from "@/lib/DeleteButton";
 import { useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { SupplierRow, SupplierType } from "@/lib/types";
@@ -196,11 +197,6 @@ export default function SuppliersClient({
   }
 
   async function remove(s: SupplierRow) {
-    const ok = confirm(
-      `Remove ${displayName(s)}? Costs already linked to them stay, but lose the link. ` +
-        `To keep the history, untick "Active" instead.`
-    );
-    if (!ok) return;
     setSuppliers((prev) => prev.filter((x) => x.id !== s.id));
     await supabase.from("suppliers").delete().eq("id", s.id);
   }
@@ -456,9 +452,7 @@ function SupplierRows({
           <input type="checkbox" checked={s.is_active} onChange={(e) => setField(s.id, { is_active: e.target.checked })} />
         </td>
         <td>
-          <button className="btn btn-ghost btn-sm btn-danger" title="Remove supplier" onClick={() => remove(s)}>
-            ✕
-          </button>
+          <DeleteButton title="Remove supplier" message={<>Remove <b>{displayName(s)}</b>? Costs already linked to them stay, but lose the link. To keep the history, untick &ldquo;Active&rdquo; instead.</>} confirmLabel="Remove" onConfirm={() => remove(s)} />
         </td>
       </tr>
       {expanded && (

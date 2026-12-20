@@ -1,5 +1,6 @@
 "use client";
 
+import DeleteButton from "@/lib/DeleteButton";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { BuildupComponent, CategoryRow, LineItemRow, ProjectRow, RateItemRow } from "@/lib/types";
@@ -326,13 +327,11 @@ function FragmentRow({
         </td>
         <td className="num mono">{formatMoney(rate * item.qty, currency)}</td>
         <td>
-          <button
-            className="btn btn-ghost btn-sm btn-danger"
-            title="Remove line item"
-            onClick={(e) => { e.stopPropagation(); onDelete(); }}
-          >
-            ✕
-          </button>
+          <DeleteButton
+            title="Delete line item"
+            message={<>Delete <b>{item.description || "this line item"}</b>? Its build-up goes too.</>}
+            onConfirm={onDelete}
+          />
         </td>
       </tr>
       {open && (
@@ -450,7 +449,7 @@ function BuildupColumn({
               onChange={(e) => onChange(idx, { perUnit: parseFloat(e.target.value) || 0 })}
             />
             <div className="comp-cost mono">{formatMoney(cost, currency, 2)}</div>
-            <button className="btn btn-ghost btn-sm btn-danger" onClick={() => onRemove(idx)}>✕</button>
+            <DeleteButton title="Remove from build-up" message={<>Remove <b>{r?.name || "this item"}</b> from the build-up?</>} confirmLabel="Remove" onConfirm={() => onRemove(idx)} />
           </div>
         );
       })}
