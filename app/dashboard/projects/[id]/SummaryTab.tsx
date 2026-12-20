@@ -24,6 +24,8 @@ import {
   clientCostItemTotal,
   clientCostBuildupTotal,
   simulateRiskRange,
+  clientEstimate,
+  effectiveClientSettings,
   RISK_SIMULATION_ITERATIONS,
   PRELIMINARY_CATEGORY_LABELS,
   SITE_STAFF_PRESETS,
@@ -32,8 +34,10 @@ import {
   CLIENT_COST_ITEM_PRESETS,
   CLIENT_COST_CATEGORY_LABELS,
   type FullBuildup,
+  type RiskRange,
 } from "@/lib/calc";
 import { formatMoney } from "@/lib/units";
+import ClientEstimatePanel from "./ClientEstimatePanel";
 
 function newId(prefix: string) {
   return typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -50,6 +54,7 @@ export default function SummaryTab({
   rates,
   build,
   currency,
+  riskRange: sharedRiskRange,
 }: {
   project: ProjectRow;
   setProject: (updater: (p: ProjectRow) => ProjectRow) => void;
@@ -59,6 +64,7 @@ export default function SummaryTab({
   rates: RateItemRow[];
   build: FullBuildup;
   currency: string;
+  riskRange?: RiskRange;
 }) {
   const supabase = createClient();
   const markups = project.markups as Markups;
@@ -258,7 +264,20 @@ export default function SummaryTab({
   // not" and read off the 10th/90th percentiles, then re-run the same
   // cost cascade at each end. Recomputed only when the risk register or
   // the cost inputs actually change, not on every render.
-  const riskRange = useMemo(() => simulateRiskRange(risks), [risks]);
+  const ownRiskRange = useMemo(() => (sharedRiskRange ? null : simulateRiskRange(risks)), [risks, sharedRiskRange]);
+  const riskRange = sharedRiskRange || ownRiskRange!;
+  const isClient = project.estimate_mode === "client";
+  const est = useMemo(
+    () =>
+      clientEstimate(
+        rates,
+        items,
+        markups,
+        riskRange,
+        effectiveClientSettings(project.client_settings, project.project_date, currency)
+      ),
+    [rates, items, markups, riskRange, project.client_settings, project.project_date, currency]
+  );
   const buildLow = useMemo(
     () => fullBuildup(rates, items, markups, risks, riskRange.low),
     [rates, items, markups, risks, riskRange.low]
@@ -469,18 +488,22 @@ export default function SummaryTab({
     <div>
       <div className="titleblock">
         <div>
-          <h2 style={{ fontSize: 20 }}>Estimate Summary</h2>
+          <h2 style={{ fontSize: 20 }}>{isClient ? "Client Estimate Summary" : "Estimate Summary"}</h2>
           <div className="meta">{project.name} · {project.location}</div>
         </div>
         <div className="stamp">{project.project_date}<br />Prepared by {project.prepared_by || "—"}</div>
       </div>
 
-      <div className="kpi-row">
+      {isClient && (
+        <ClientEstimatePanel project={project} setProject={setProject} est={est} riskCount={risks.length} currency={currency} />
+      )}
+
+      {!isClient && <div className="kpi-row">
         <div className="kpi"><div className="label">Direct cost</div><div className="value">{formatMoney(build.direct, currency)}</div><div className="sub">{items.length} priced line items</div></div>
         <div className="kpi"><div className="label">Risk allowance</div><div className="value">{formatMoney(build.risk, currency)}</div><div className="sub">{risks.length} risks in register</div></div>
         <div className="kpi"><div className="label">Contract price</div><div className="value">{formatMoney(build.contractPrice, currency)}</div><div className="sub">Incl. tax — your tender (bid) price</div></div>
         <div className="kpi"><div className="label">Total project cost</div><div className="value">{formatMoney(build.totalProjectCost, currency)}</div><div className="sub">Incl. client's admin cost</div></div>
-      </div>
+      </div>}
 
       <div className="section">
         <div className="section-head"><h3>Cost by work category</h3><span className="hint">Direct cost only, before markups</span></div>
@@ -492,7 +515,7 @@ export default function SummaryTab({
         <div className="card chart-card"><StackBar rows={typeRows} total={typeRows.reduce((s, r) => s + r.value, 0)} /></div>
       </div>
 
-      <div className="section">
+      {!isClient && <div className="section">
         <div className="section-head">
           <h3>Risk-adjusted price range</h3>
           <span className="hint">{RISK_SIMULATION_ITERATIONS.toLocaleString()} simulated outcomes of the risk register</span>
@@ -542,7 +565,7 @@ export default function SummaryTab({
             </p>
           )}
         </div>
-      </div>
+      </div>}
 
       <div className="section">
         <div className="section-head"><h3>Preliminaries / Indirect Job Costs</h3><span className="hint">Called General Conditions in the US</span></div>
@@ -786,7 +809,7 @@ export default function SummaryTab({
                 checked={clientCostMode === "percent"}
                 onChange={() => setClientCostMode("percent")}
               />
-              Simple % of contract price
+              {isClient ? "Simple % of construction cost" : "Simple % of contract price"}
             </label>
             <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13 }}>
               <input
@@ -1006,7 +1029,7 @@ export default function SummaryTab({
         </div>
       </div>
 
-      <div className="section">
+      {!isClient && <div className="section">
         <div className="section-head"><h3>Cash Flow</h3><span className="hint">An even monthly spread of the total project cost, from the project date</span></div>
         <div className="card" style={{ padding: "18px 22px" }}>
           <div className="field" style={{ maxWidth: 220, marginBottom: 14 }}>
@@ -1060,10 +1083,41 @@ export default function SummaryTab({
             </table>
           </div>
         </div>
-      </div>
+      </div>}
 
       <div className="section">
         <div className="section-head"><h3>Cost build-up</h3><span className="hint">Editable percentages — applied in sequence</span></div>
+        {isClient ? (
+        <div className="card" style={{ padding: "6px 22px" }}>
+          <table className="markup-table">
+            <tbody>
+              <MarkupRow label="Direct cost" value={est.direct} />
+              {preliminariesMode === "percent" ? (
+                <MarkupRow label="Preliminaries / Indirect Job Costs" value={est.prelim} mkKey="preliminaries" />
+              ) : (
+                <tr>
+                  <td className="label-cell">Preliminaries / Indirect Job Costs <span className="hint">(itemised — edit above)</span></td>
+                  <td></td>
+                  <td className="num mono" style={{ fontWeight: 600 }}>{formatMoney(est.prelim, currency)}</td>
+                </tr>
+              )}
+              <MarkupRow label="Contractor's overhead (expected)" value={est.overhead} mkKey="overhead" />
+              <MarkupRow label="Contractor's margin (expected)" value={est.margin} mkKey="margin" />
+              <tr className="grand-total-row"><td className="label-cell">Expected construction cost (ex tax)</td><td></td><td className="num">{formatMoney(est.construction, currency)}</td></tr>
+              {clientCostMode === "percent" ? (
+                <MarkupRow label="Client's costs" value={est.clientCosts} mkKey="principalCost" />
+              ) : (
+                <tr>
+                  <td className="label-cell">Client&apos;s costs <span className="hint">(itemised — edit above)</span></td>
+                  <td></td>
+                  <td className="num mono" style={{ fontWeight: 600 }}>{formatMoney(est.clientCosts, currency)}</td>
+                </tr>
+              )}
+              <tr className="grand-total-row"><td className="label-cell">Base estimate</td><td></td><td className="num">{formatMoney(est.base, currency)}</td></tr>
+            </tbody>
+          </table>
+        </div>
+        ) : (
         <div className="card" style={{ padding: "6px 22px" }}>
           <table className="markup-table">
             <tbody>
@@ -1097,16 +1151,24 @@ export default function SummaryTab({
             </tbody>
           </table>
         </div>
+        )}
+        {isClient ? (
+        <p style={{ fontSize: 12, color: "var(--ink-faint)", marginTop: 8 }}>
+          In a client estimate, the construction cost is what you expect a contractor to charge, without their risk or contingency: the
+          project&apos;s risk sits in the P50/P90 contingency above instead. Client&apos;s percentage costs are a share of the construction cost.
+        </p>
+        ) : (
         <p style={{ fontSize: 12, color: "var(--ink-faint)", marginTop: 8 }}>
           &quot;Contract price&quot; is what you would tender or bid — Preliminaries / Indirect Job Costs (called General Conditions in the US), Risk, Contingency, Overhead, Margin and tax all sit inside it.
           &quot;Client's administrative cost&quot; (sometimes called the Principal's cost in Australia/UK) is the client's own project management/administration allowance, shown
           separately because it isn't part of your price.
         </p>
+        )}
       </div>
 
       <div className="section no-print" style={{ display: "flex", gap: 10 }}>
         <button className="btn btn-primary" onClick={() => window.print()}>Print / Save PDF</button>
-        <button className="btn" onClick={exportXlsx}>Export priced BoQ (Excel)</button>
+        {!isClient && <button className="btn" onClick={exportXlsx}>Export priced BoQ (Excel)</button>}
         <button className="btn" onClick={exportCsv}>Export line items (CSV)</button>
       </div>
     </div>

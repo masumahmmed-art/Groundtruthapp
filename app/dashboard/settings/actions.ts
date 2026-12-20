@@ -23,8 +23,9 @@ export async function updateOrgSettings(formData: FormData) {
   const name = String(formData.get("name") || "").trim();
   const currency = String(formData.get("currency") || "AUD");
   const unitSystem = String(formData.get("unit_system") || "metric");
+  const defaultMode = formData.get("default_estimate_mode") === "client" ? "client" : "contractor";
 
-  const patch: Record<string, string> = { currency, unit_system: unitSystem };
+  const patch: Record<string, string> = { currency, unit_system: unitSystem, default_estimate_mode: defaultMode };
   if (name) patch.name = name;
 
   const { error } = await supabase.from("organizations").update(patch).eq("id", membership.org_id);

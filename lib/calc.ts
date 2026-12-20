@@ -2,10 +2,13 @@ import type {
   ActualCostRow,
   ActualHoursRow,
   BuildupComponent,
+  CashflowYear,
   CategoryRow,
+  ClientSettings,
   ClientCostCategory,
   ClientCostItem,
   CostType,
+  EstimateStage,
   LineItemRow,
   Markups,
   PositionRow,
@@ -40,19 +43,36 @@ function meanImpact(risk: RiskItemRow): number {
   return (min + likelyImpact(risk) + max) / 3;
 }
 
+/**
+ * Small seeded random number generator (mulberry32). The risk simulation
+ * uses a fixed seed so the same register always gives the same P10/P50/P90:
+ * figures don't jitter between page loads, and server and browser renders
+ * agree.
+ */
+function seededRandom(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 /** Draws one random sample from a triangular(min, likely, max) distribution. */
-function sampleTriangular(min: number, likely: number, max: number): number {
+function sampleTriangular(min: number, likely: number, max: number, rand: () => number = Math.random): number {
   if (max <= min) return likely;
-  const u = Math.random();
+  const u = rand();
   const c = (likely - min) / (max - min);
   if (u < c) return min + Math.sqrt(u * (max - min) * (likely - min));
   return max - Math.sqrt((1 - u) * (max - min) * (max - likely));
 }
 
 /** One simulated cost impact for a risk, if it occurs — a random draw from its range, or its fixed impact figure if no range is set. */
-function sampleImpact(risk: RiskItemRow): number {
+function sampleImpact(risk: RiskItemRow, rand: () => number = Math.random): number {
   if (!hasImpactRange(risk)) return risk.impact;
-  return sampleTriangular(risk.impact_min as number, likelyImpact(risk), risk.impact_max as number);
+  return sampleTriangular(risk.impact_min as number, likelyImpact(risk), risk.impact_max as number, rand);
 }
 
 export function riskAllowance(risk: RiskItemRow): number {
@@ -227,6 +247,7 @@ export function fullBuildup(
 
 export interface RiskRange {
   low: number; // 10th percentile simulated risk total ("best case")
+  p50: number; // 50th percentile (median) simulated risk total — the client-side P50 contingency
   expected: number; // deterministic expected value — same as totalRiskAllowance()
   high: number; // 90th percentile simulated risk total ("if things go wrong")
 }
@@ -249,13 +270,14 @@ export const RISK_SIMULATION_ITERATIONS = 8000;
  */
 export function simulateRiskRange(risks: RiskItemRow[], iterations: number = RISK_SIMULATION_ITERATIONS): RiskRange {
   const expected = totalRiskAllowance(risks);
-  if (!risks.length) return { low: 0, expected: 0, high: 0 };
+  if (!risks.length) return { low: 0, p50: 0, expected: 0, high: 0 };
 
+  const rand = seededRandom(20240611);
   const totals: number[] = new Array(iterations);
   for (let i = 0; i < iterations; i++) {
     let sum = 0;
     for (const r of risks) {
-      if (Math.random() * 100 < r.probability) sum += sampleImpact(r);
+      if (rand() * 100 < r.probability) sum += sampleImpact(r, rand);
     }
     totals[i] = sum;
   }
@@ -268,8 +290,126 @@ export function simulateRiskRange(risks: RiskItemRow[], iterations: number = RIS
 
   return {
     low: percentile(0.1),
+    p50: percentile(0.5),
     expected,
     high: percentile(0.9),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Client (owner) estimates
+// ---------------------------------------------------------------------------
+//
+// An owner's estimate is built the way public funding guidance asks for it
+// (e.g. Australia's Cost Estimation Guidance, FHWA's risk-based estimating):
+//   base estimate = expected construction cost (what a contractor would
+//                   charge, ex tax: direct + preliminaries + overhead + margin,
+//                   with NO contractor risk or contingency, to avoid counting
+//                   risk twice) + the client's own costs
+//   contingency   = the P50 / P90 of the simulated risk register
+//   outturn cost  = current cost escalated across the yearly cash flow.
+
+export const ESTIMATE_STAGES: Record<
+  EstimateStage,
+  { label: string; usLabel: string; aaceClass: string; low: [number, number]; high: [number, number]; note: string }
+> = {
+  // Typical accuracy ranges from AACE International's generic estimate
+  // classification (18R-97 / 17R-97): low and high, as % of the estimate.
+  strategic: { label: "Strategic / options", usLabel: "Planning", aaceClass: "Class 5", low: [-20, -50], high: [30, 100], note: "Little more than a concept; parametric or historical rates" },
+  concept: { label: "Concept", usLabel: "Preliminary engineering", aaceClass: "Class 4", low: [-15, -30], high: [20, 50], note: "Preferred option chosen; quantities from concept design" },
+  detailed: { label: "Detailed design", usLabel: "Design", aaceClass: "Class 3", low: [-10, -20], high: [10, 30], note: "Design well advanced; measured quantities and build-up rates" },
+  pre_tender: { label: "Pre-tender", usLabel: "Engineer's estimate (PS&E)", aaceClass: "Class 1–2", low: [-3, -15], high: [3, 20], note: "Design complete; the yardstick for checking tenders" },
+};
+
+/** Default yearly cash flow for a new client estimate, from the estimate date (Australian financial years for AUD/NZD, calendar years otherwise). */
+export function defaultCashflow(projectDate: string, currency: string): CashflowYear[] {
+  const d = projectDate ? new Date(projectDate) : new Date();
+  const y = isNaN(d.getTime()) ? new Date().getFullYear() : d.getFullYear();
+  const m = isNaN(d.getTime()) ? new Date().getMonth() : d.getMonth();
+  const shares = [30, 50, 20];
+  if (currency === "AUD" || currency === "NZD") {
+    const fyStart = m >= 6 ? y : y - 1; // FY runs 1 July – 30 June
+    return shares.map((share, i) => ({ label: `${fyStart + i}–${String((fyStart + i + 1) % 100).padStart(2, "0")}`, share }));
+  }
+  return shares.map((share, i) => ({ label: String(y + i), share }));
+}
+
+/** A project's client settings with defaults filled in: a 3-year cash flow from the estimate date and 3% a year escalation. */
+export function effectiveClientSettings(
+  settings: ClientSettings | null | undefined,
+  projectDate: string,
+  currency: string
+): ClientSettings {
+  const s = settings || {};
+  return {
+    ...s,
+    escalationRatePct: s.escalationRatePct ?? 3,
+    cashflow: s.cashflow?.length ? s.cashflow : defaultCashflow(projectDate, currency),
+    tenders: s.tenders || [],
+  };
+}
+
+/**
+ * Escalation factor for a yearly cash flow: each year's share of spend is
+ * escalated from the estimate date to the middle of that year,
+ * (1 + rate)^(i + 0.5), and the results are weighted by share.
+ */
+export function escalationFactor(settings: ClientSettings | null | undefined): number {
+  const rate = (settings?.escalationRatePct || 0) / 100;
+  const rows = (settings?.cashflow || []).filter((r) => r.share > 0);
+  const total = rows.reduce((s, r) => s + r.share, 0);
+  if (!rate || !total) return 1;
+  return rows.reduce((sum, r, i) => sum + (r.share / total) * Math.pow(1 + rate, i + 0.5), 0);
+}
+
+export interface ClientEstimate {
+  direct: number;
+  prelim: number;
+  overhead: number;
+  margin: number;
+  construction: number; // expected construction (tender) cost, ex tax — the pre-tender estimate
+  clientCosts: number;
+  base: number; // construction + client costs
+  contP50: number;
+  contP90: number;
+  currentP50: number;
+  currentP90: number;
+  escalationFactor: number;
+  outturnP50: number;
+  outturnP90: number;
+}
+
+export function clientEstimate(
+  rates: RateItemRow[],
+  items: LineItemRow[],
+  markups: Markups,
+  range: Pick<RiskRange, "p50" | "high">,
+  settings: ClientSettings | null | undefined
+): ClientEstimate {
+  const b = fullBuildup(rates, items, { ...markups, contingency: 0, gst: 0 }, [], 0);
+  const construction = b.s3;
+  const clientCosts = clientCostTotal(markups, construction);
+  const base = construction + clientCosts;
+  const contP50 = range.p50;
+  const contP90 = Math.max(range.high, range.p50);
+  const currentP50 = base + contP50;
+  const currentP90 = base + contP90;
+  const f = escalationFactor(settings);
+  return {
+    direct: b.direct,
+    prelim: b.prelim,
+    overhead: b.overhead,
+    margin: b.margin,
+    construction,
+    clientCosts,
+    base,
+    contP50,
+    contP90,
+    currentP50,
+    currentP90,
+    escalationFactor: f,
+    outturnP50: currentP50 * f,
+    outturnP90: currentP90 * f,
   };
 }
 

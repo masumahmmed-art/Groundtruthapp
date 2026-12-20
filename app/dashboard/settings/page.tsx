@@ -17,7 +17,7 @@ export default async function SettingsPage({
 
   const { data: membership } = await supabase
     .from("org_members")
-    .select("role, organizations(id, name, currency, unit_system, created_at, invoice_approval_mode)")
+    .select("role, organizations(id, name, currency, unit_system, default_estimate_mode, created_at, invoice_approval_mode)")
     .eq("user_id", user.id)
     .limit(1)
     .single();

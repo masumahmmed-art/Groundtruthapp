@@ -29,12 +29,13 @@ export async function signOut() {
 
 export async function createBlankProject(formData: FormData) {
   const name = String(formData.get("name") || "New Project").trim() || "New Project";
+  const estimateMode = formData.get("mode") === "client" ? "client" : "contractor";
   const supabase = createClient();
   const { orgId, userId } = await currentOrgId(supabase);
 
   const { data: project, error } = await supabase
     .from("projects")
-    .insert({ org_id: orgId, name, created_by: userId })
+    .insert({ org_id: orgId, name, created_by: userId, estimate_mode: estimateMode })
     .select("id")
     .single();
 
@@ -62,6 +63,21 @@ export async function createExampleProject() {
   });
 
   if (error || !projectId) throw new Error(error?.message || "Could not create example project");
+
+  revalidatePath("/dashboard");
+  redirect(`/dashboard/projects/${projectId}`);
+}
+
+export async function createClientExampleProject() {
+  const supabase = createClient();
+  const { orgId, userId } = await currentOrgId(supabase);
+
+  const { data: projectId, error } = await supabase.rpc("seed_example_project_client", {
+    p_org_id: orgId,
+    p_created_by: userId,
+  });
+
+  if (error || !projectId) throw new Error(error?.message || "Could not create client example project");
 
   revalidatePath("/dashboard");
   redirect(`/dashboard/projects/${projectId}`);

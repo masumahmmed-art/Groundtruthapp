@@ -15,12 +15,15 @@ import { createClient } from "@/lib/supabase/server";
 export async function startGuest(formData: FormData) {
   const captchaToken = String(formData.get("cf-turnstile-response") || "") || undefined;
   const region = formData.get("region") === "us" ? "us" : "au";
+  // mode=client loads the client-side (owner) sample: a council road upgrade
+  // with P50/P90, outturn cost and a tender comparison. It's Australian.
+  const clientMode = formData.get("mode") === "client";
   const supabase = createClient();
 
   const { data, error } = await supabase.auth.signInAnonymously({ options: { captchaToken } });
   if (error || !data.user) {
     redirect(
-      `/try?${region === "us" ? "region=us&" : ""}error=${encodeURIComponent(error?.message || "Couldn't start a guest session. Please try again.")}`
+      `/try?${region === "us" ? "region=us&" : ""}${clientMode ? "mode=client&" : ""}error=${encodeURIComponent(error?.message || "Couldn't start a guest session. Please try again.")}`
     );
   }
 
@@ -32,11 +35,14 @@ export async function startGuest(formData: FormData) {
     .single();
 
   if (membership) {
-    await supabase.from("organizations").update({ name: "Guest workspace" }).eq("id", membership.org_id);
-    const { data: projectId } = await supabase.rpc(region === "us" ? "seed_example_project_us" : "seed_example_project", {
-      p_org_id: membership.org_id,
-      p_created_by: data.user!.id,
-    });
+    await supabase
+      .from("organizations")
+      .update({ name: "Guest workspace", ...(clientMode ? { default_estimate_mode: "client" } : {}) })
+      .eq("id", membership.org_id);
+    const { data: projectId } = await supabase.rpc(
+      clientMode ? "seed_example_project_client" : region === "us" ? "seed_example_project_us" : "seed_example_project",
+      { p_org_id: membership.org_id, p_created_by: data.user!.id }
+    );
     if (projectId) redirect(`/dashboard/projects/${projectId}?guest=1`);
   }
 

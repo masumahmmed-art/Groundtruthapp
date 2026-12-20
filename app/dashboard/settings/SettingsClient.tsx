@@ -9,13 +9,14 @@ export default function SettingsClient({ org, saved }: { org: OrganizationRow; s
   const [name, setName] = useState(org.name);
   const [currency, setCurrency] = useState(org.currency || "AUD");
   const [unitSystem, setUnitSystem] = useState(org.unit_system || "metric");
+  const [defaultMode, setDefaultMode] = useState(org.default_estimate_mode || "contractor");
 
   return (
     <div>
       <div className="titleblock">
         <div>
           <h2>Settings</h2>
-          <div className="meta">Workspace-wide preferences — currency and unit of measure.</div>
+          <div className="meta">Workspace-wide preferences — currency, unit of measure and default estimate type.</div>
         </div>
       </div>
 
@@ -77,6 +78,33 @@ export default function SettingsClient({ org, saved }: { org: OrganizationRow; s
                 Imperial (ft, cu yd, ton)
               </label>
             </div>
+          </div>
+
+          <div className="field" style={{ marginBottom: 20 }}>
+            <label>New projects start as</label>
+            <div style={{ display: "flex", gap: 16, marginTop: 6, flexWrap: "wrap" }}>
+              <label style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 400 }}>
+                <input
+                  type="radio"
+                  name="default_estimate_mode"
+                  value="contractor"
+                  checked={defaultMode === "contractor"}
+                  onChange={() => setDefaultMode("contractor")}
+                />
+                Contractor bids
+              </label>
+              <label style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 400 }}>
+                <input
+                  type="radio"
+                  name="default_estimate_mode"
+                  value="client"
+                  checked={defaultMode === "client"}
+                  onChange={() => setDefaultMode("client")}
+                />
+                Client / consultant estimates
+              </label>
+            </div>
+            <div className="hint" style={{ marginTop: 4 }}>Each project can still be switched on its Project tab.</div>
           </div>
 
           <button type="submit" className="btn btn-primary">
