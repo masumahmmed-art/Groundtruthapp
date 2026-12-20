@@ -549,6 +549,19 @@ html { scroll-padding-top: 76px; }
   .home-hero::after { background: rgba(31, 37, 41, 0.88); }
 }
 .home-hero .btn:not(.btn-primary) { background: transparent; color: #f4f3ef; border-color: #4a4f57; }
+.home-paths-label { margin: 26px 0 10px; font-size: 13px; font-weight: 600; letter-spacing: 0.02em; color: #c9ccc9; }
+.home-paths { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; max-width: 580px; }
+.home-path {
+  display: flex; flex-direction: column; gap: 6px; padding: 16px 18px 15px; border-radius: 10px;
+  background: rgba(244, 243, 239, 0.06); border: 1.5px solid rgba(244, 243, 239, 0.2);
+  color: #f4f3ef; text-decoration: none; transition: border-color 0.15s, background 0.15s, transform 0.15s;
+}
+.home-path:hover, .home-path:focus-visible { border-color: var(--accent); background: rgba(233, 120, 53, 0.14); transform: translateY(-1px); }
+.home-path-tag { font-family: var(--font-mono, ui-monospace, monospace); font-size: 10.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--hivis); }
+.home-path-title { font-size: 18px; font-weight: 700; line-height: 1.2; }
+.home-path-text { font-size: 13px; line-height: 1.5; color: #c9ccc9; flex: 1; }
+.home-path-cta { margin-top: 4px; font-size: 14px; font-weight: 700; color: var(--accent); }
+@media (max-width: 560px) { .home-paths { grid-template-columns: minmax(0, 1fr); } }
 .home-hero .btn:not(.btn-primary):hover { border-color: #f4f3ef; }
 .home-hero .home-shot { box-shadow: 0 26px 60px -18px rgba(0, 0, 0, 0.75); border-color: #343d43; }
 
