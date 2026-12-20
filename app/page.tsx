@@ -166,22 +166,33 @@ export default async function RootPage({ searchParams }: { searchParams: { regio
               <span className="nowrap">{w("per-metre", "per-foot")}</span> rate.
             </h1>
             <p className="home-hero-lead">
-              First-principles cost estimating and cost control for civil infrastructure.{" "}
-              {w("Labour, plant,", "Labor, equipment,")} and material rates assemble into build-ups, get stress-tested against a real
-              risk register, then carry through to actual cost and earned value once work starts.
+              First-principles cost estimating for civil infrastructure, from real rates and a real risk register. Built for both
+              sides of the job: the contractor pricing it, and the {w("client", "owner")} budgeting for it.
             </p>
-            <div className="home-hero-cta">
-              <Link href={tryHref} className="btn btn-primary">
-                Try it free — no sign-up
+            <p className="home-paths-label">Who are you estimating for?</p>
+            <div className="home-paths">
+              <Link href={tryHref} className="home-path">
+                <span className="home-path-tag">For contractors</span>
+                <span className="home-path-title">Price {w("tenders", "bids")} to win</span>
+                <span className="home-path-text">
+                  Build-ups from crews, {w("plant", "equipment")} and materials, risk-priced contingency and margin, then cost control once you win.
+                </span>
+                <span className="home-path-cta">Try the contractor sample →</span>
               </Link>
-              <Link href="/signup" className="btn">
-                Create your workspace
+              <Link href="/try?mode=client" className="home-path">
+                <span className="home-path-tag">{w("For clients & consultants", "For owners & engineers")}</span>
+                <span className="home-path-title">Estimate for the owner</span>
+                <span className="home-path-text">
+                  Base estimate, P50 and P90 contingency, outturn cost, estimate stage and {w("tender", "bid")} comparison.
+                </span>
+                <span className="home-path-cta">Try the client sample →</span>
               </Link>
             </div>
             <p className="home-hero-fineprint">
-              Opens a working sample civil project in seconds · Free during early access · No credit card
+              Each opens a working sample project in seconds, no sign-up · Free during early access · No credit card
             </p>
             <p className="home-hero-links">
+              <Link href="/signup">Create your workspace →</Link>
               <Link href="/methvin-alternative">Switching from Methvin? See how it compares →</Link>
             </p>
           </div>
