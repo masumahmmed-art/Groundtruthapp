@@ -1,3 +1,4 @@
+import DeleteButton from "@/lib/DeleteButton";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
@@ -137,9 +138,7 @@ export default async function DashboardPage() {
                 <td>
                   <form action={deleteProject}>
                     <input type="hidden" name="id" value={p.id} />
-                    <button type="submit" className="btn btn-ghost btn-sm btn-danger" title="Delete project">
-                      ✕
-                    </button>
+                    <DeleteButton title="Delete project" message={<>Delete <b>{p.name}</b>? Its estimate, risks, takeoff and cost records are deleted too. This can&apos;t be undone.</>} confirmLabel="Delete project" />
                   </form>
                 </td>
               </tr>

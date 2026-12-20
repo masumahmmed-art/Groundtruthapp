@@ -1,5 +1,6 @@
 "use client";
 
+import DeleteButton from "@/lib/DeleteButton";
 import { useState } from "react";
 import type { CategoryRow, TakeoffMeasurementRow } from "@/lib/types";
 import { unitLabel } from "@/lib/takeoff";
@@ -39,7 +40,7 @@ export default function MeasurementRow({
           ) : (
             <button className="btn btn-sm" onClick={() => setOpen((o) => !o)}>→ Send to estimate</button>
           )}
-          <button className="btn btn-ghost btn-sm btn-danger" onClick={onDelete}>✕</button>
+          <DeleteButton title="Delete measurement" message="Delete this measurement?" onConfirm={onDelete} />
         </div>
       </div>
       {open && !m.line_item_id && (

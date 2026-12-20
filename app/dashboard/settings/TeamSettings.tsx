@@ -1,5 +1,6 @@
 "use client";
 
+import DeleteButton from "@/lib/DeleteButton";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { InvoiceApprovalMode, OrgInvitationRow, OrganizationRow, TeamMember } from "@/lib/types";
@@ -64,7 +65,6 @@ export default function TeamSettings({
   }
 
   async function removeMember(member: TeamMember) {
-    if (!confirm(`Remove ${member.email} from this workspace? They lose access straight away. Their past approvals stay on record.`)) return;
     const { error } = await supabase.rpc("remove_member", { p_org_id: org.id, p_user_id: member.user_id });
     if (error) setMessage(error.message);
     else setTeam((prev) => prev.filter((m) => m.user_id !== member.user_id));
@@ -111,7 +111,6 @@ export default function TeamSettings({
   }
 
   async function revoke(inv: OrgInvitationRow) {
-    if (!confirm(`Cancel the invitation for ${inv.email}? The link stops working.`)) return;
     setInvites((prev) => prev.filter((i) => i.id !== inv.id));
     await supabase.from("org_invitations").delete().eq("id", inv.id);
   }
@@ -189,9 +188,7 @@ export default function TeamSettings({
                   </td>
                   <td>
                     {isOwner && m.role !== "owner" && (
-                      <button className="btn btn-ghost btn-sm btn-danger" title="Remove from workspace" onClick={() => removeMember(m)}>
-                        ✕
-                      </button>
+                      <DeleteButton title="Remove from workspace" message={<>Remove <b>{m.email}</b> from this workspace? They lose access straight away. Their past approvals stay on record.</>} confirmLabel="Remove" onConfirm={() => removeMember(m)} />
                     )}
                   </td>
                 </tr>
@@ -247,9 +244,7 @@ export default function TeamSettings({
                               {copied === inv.token ? "Copied" : "Copy link"}
                             </button>
                           )}
-                          <button className="btn btn-ghost btn-sm btn-danger" type="button" title="Cancel invitation" onClick={() => revoke(inv)}>
-                            ✕
-                          </button>
+                          <DeleteButton title="Cancel invitation" message={<>Cancel the invitation for <b>{inv.email}</b>? The link stops working.</>} confirmLabel="Cancel invitation" onConfirm={() => revoke(inv)} />
                         </td>
                       </tr>
                     );

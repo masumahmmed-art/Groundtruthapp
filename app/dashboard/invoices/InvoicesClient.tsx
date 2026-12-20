@@ -1,5 +1,6 @@
 "use client";
 
+import DeleteButton from "@/lib/DeleteButton";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -106,7 +107,6 @@ export default function InvoicesClient({
 
   async function remove(inv: SupplierInvoiceRow) {
     if (!["uploaded", "reading", "needs_review"].includes(inv.status)) return;
-    if (!confirm(`Delete ${inv.file_name || "this invoice"}? The uploaded file is deleted too.`)) return;
     setInvoices((prev) => prev.filter((i) => i.id !== inv.id));
     await supabase.from("supplier_invoices").delete().eq("id", inv.id);
     await supabase.storage.from("invoices").remove([inv.file_path]);
@@ -249,9 +249,7 @@ export default function InvoicesClient({
                       {actionableIds.includes(inv.id) ? "Action" : inv.status === "approved" || inv.status === "rejected" ? "View" : "Review"}
                     </Link>
                     {["uploaded", "reading", "needs_review"].includes(inv.status) && (
-                      <button className="btn btn-ghost btn-sm btn-danger" title="Delete" onClick={() => remove(inv)}>
-                        ✕
-                      </button>
+                      <DeleteButton title="Delete invoice" message={<>Delete <b>{inv.file_name || "this invoice"}</b>? The uploaded file is deleted too.</>} onConfirm={() => remove(inv)} />
                     )}
                   </td>
                 </tr>

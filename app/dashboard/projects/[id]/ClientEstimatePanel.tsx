@@ -1,5 +1,6 @@
 "use client";
 
+import DeleteButton from "@/lib/DeleteButton";
 import { createClient } from "@/lib/supabase/client";
 import type { CashflowYear, ClientSettings, EstimateStage, ProjectRow, TenderEntry } from "@/lib/types";
 import { ESTIMATE_STAGES, RISK_SIMULATION_ITERATIONS, effectiveClientSettings, type ClientEstimate } from "@/lib/calc";
@@ -280,26 +281,26 @@ export default function ClientEstimatePanel({
                       />
                     </td>
                     <td className="num">
-                      <input
-                        type="number"
-                        className="mono"
-                        step="1"
-                        min={0}
-                        value={y.share}
-                        style={{ width: 70 }}
-                        onChange={(e) => setCashflow(cashflow.map((r, j) => (j === i ? { ...r, share: parseFloat(e.target.value) || 0 } : r)))}
-                        onBlur={persistSettings}
-                      />{" "}
-                      %
+                      <span className="input-suffix">
+                        <input
+                          type="number"
+                          className="mono"
+                          step="1"
+                          min={0}
+                          value={y.share}
+                          style={{ width: 70 }}
+                          onChange={(e) => setCashflow(cashflow.map((r, j) => (j === i ? { ...r, share: parseFloat(e.target.value) || 0 } : r)))}
+                          onBlur={persistSettings}
+                        />
+                        <span aria-hidden="true">%</span>
+                      </span>
                     </td>
                     <td className="num mono">{y.factor.toFixed(3)}</td>
                     <td className="num mono">{money(y.p50)}</td>
                     <td className="num mono">{money(y.p90)}</td>
                     <td className="num">
                       {cashflow.length > 1 && (
-                        <button className="btn btn-ghost btn-sm btn-danger" title="Remove year" onClick={() => setCashflow(cashflow.filter((_, j) => j !== i), true)}>
-                          ×
-                        </button>
+                        <DeleteButton title="Remove year" message={<>Remove <b>{y.label}</b> from the cash flow?</>} confirmLabel="Remove" onConfirm={() => setCashflow(cashflow.filter((_, j) => j !== i), true)} />
                       )}
                     </td>
                   </tr>
@@ -395,9 +396,7 @@ export default function ClientEstimatePanel({
                         />
                       </td>
                       <td className="num">
-                        <button className="btn btn-ghost btn-sm btn-danger" title="Remove" onClick={() => setTenders(tenders.filter((_, j) => j !== i), true)}>
-                          ×
-                        </button>
+                        <DeleteButton title="Remove tender" message={<>Remove the tender from <b>{t.name || "this tenderer"}</b>?</>} confirmLabel="Remove" onConfirm={() => setTenders(tenders.filter((_, j) => j !== i), true)} />
                       </td>
                     </tr>
                   );

@@ -78,6 +78,9 @@ export default function DashboardTab({
   }, [usedMajorCategories]);
 
   const mappedCount = categories.filter((c) => c.major_category && c.major_category.trim()).length;
+  const shownCount = Object.values(sections).filter(Boolean).length;
+  // Open the settings the first time, while categories still need grouping; tucked away after that.
+  const [settingsOpenAtStart] = useState(() => categories.length > 0 && mappedCount < categories.length);
 
   function updateMajorCategoryLocal(id: string, value: string) {
     setCategories((prev) => prev.map((c) => (c.id === id ? { ...c, major_category: value } : c)));
@@ -179,7 +182,7 @@ export default function DashboardTab({
       <div className="titleblock">
         <div>
           <h2 style={{ fontSize: 20 }}>Dashboard</h2>
-          <div className="meta">{project.name} · {project.location}</div>
+          <div className="meta print-only">{project.name} · {project.location}</div>
         </div>
         <div className="stamp">{project.project_date}<br />Prepared by {project.prepared_by || "—"}</div>
       </div>
@@ -191,11 +194,18 @@ export default function DashboardTab({
         <div className="kpi"><div className="label">Total project cost</div><div className="value">{formatMoney(build.totalProjectCost, currency)}</div><div className="sub">Incl. client's admin cost</div></div>
       </div>
 
-      <div className="section no-print">
-        <div className="section-head"><h3>Customise this report</h3><span className="hint">Only affects this screen / the printed PDF — nothing here is saved</span></div>
-        <div className="card" style={{ padding: "18px 22px" }}>
-          <p style={{ margin: "0 0 8px", fontSize: 12.5, color: "var(--ink-soft)" }}>Sections to show</p>
-          <div className="filter-chips">
+      <details className="report-settings section no-print" open={settingsOpenAtStart}>
+        <summary>
+          <span className="report-settings-title">Report settings</span>
+          <span className="hint">
+            {shownCount} of {Object.keys(sections).length} sections shown · {mappedCount} of {categories.length} categories grouped
+          </span>
+        </summary>
+        <div className="report-settings-body">
+          <div>
+            <h4>Show on this report</h4>
+            <p className="hint" style={{ margin: "0 0 10px" }}>Only changes this screen and the printed PDF — nothing here is saved.</p>
+            <div className="filter-chips">
             <label className={`filter-chip${sections.majorCategory ? "" : " off"}`}>
               <input type="checkbox" checked={sections.majorCategory} onChange={() => toggleSection("majorCategory")} /> Cost by Major Category
             </label>
@@ -226,21 +236,14 @@ export default function DashboardTab({
               </div>
             </>
           )}
-        </div>
-      </div>
-
-      <div className="section no-print">
-        <div className="section-head">
-          <h3>Categorise your categories</h3>
-          <span className="hint">{mappedCount} of {categories.length} mapped to a Major Category</span>
-        </div>
-        <div className="card" style={{ padding: "14px 22px" }}>
-          <p style={{ marginTop: 0, fontSize: 12.5, color: "var(--ink-soft)" }}>
-            A one-time setup: assign each of this project's categories to a higher-level Major Category (Earthworks,
-            Drainage, Structures & Bridgework, or your own wording) so the Dashboard can show a rolled-up view instead
-            of every individual BOQ category. Pick from the list or type your own — it's remembered for this project.
-          </p>
-          <div className="card rate-table-wrap" style={{ boxShadow: "none", border: "1px solid var(--line)", maxHeight: 320, overflowY: "auto" }}>
+          </div>
+          <div>
+            <h4>Group categories</h4>
+            <p className="hint" style={{ margin: "0 0 10px" }}>
+              Give each category a major category (Earthworks, Drainage, Structures or your own wording) so the
+              charts can show a rolled-up view. It&apos;s remembered for this project.
+            </p>
+            <div className="card rate-table-wrap" style={{ boxShadow: "none", border: "1px solid var(--line)", maxHeight: 320, overflowY: "auto" }}>
             <table>
               <thead>
                 <tr>
@@ -271,12 +274,13 @@ export default function DashboardTab({
               </tbody>
             </table>
           </div>
+          </div>
         </div>
-      </div>
+      </details>
 
       {sections.majorCategory && (
         <div className="section">
-          <div className="section-head"><h3>Cost by Major Category</h3><span className="hint">Direct cost, rolled up per the mapping above</span></div>
+          <div className="section-head"><h3>Cost by Major Category</h3><span className="hint">Direct cost, grouped in Report settings</span></div>
           <div className="card chart-card"><StackBar rows={majorRows} total={majorTotal} /></div>
         </div>
       )}
