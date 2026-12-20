@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { createBlankProject, createExampleProject, deleteProject } from "./actions";
-import { fullBuildup } from "@/lib/calc";
+import { createBlankProject, createClientExampleProject, createExampleProject, deleteProject } from "./actions";
+import { clientEstimate, effectiveClientSettings, fullBuildup, simulateRiskRange } from "@/lib/calc";
 import { formatMoney } from "@/lib/units";
 import type { LineItemRow, Markups, ProjectRow, RateItemRow, RiskItemRow } from "@/lib/types";
 
@@ -15,11 +15,12 @@ export default async function DashboardPage() {
 
   const { data: membership } = await supabase
     .from("org_members")
-    .select("organizations(currency)")
+    .select("organizations(currency, default_estimate_mode)")
     .eq("user_id", user.id)
     .limit(1)
     .single();
   const currency = (membership as any)?.organizations?.currency || "AUD";
+  const defaultMode = (membership as any)?.organizations?.default_estimate_mode === "client" ? "client" : "contractor";
 
   const { data: projects } = await supabase
     .from("projects")
@@ -44,7 +45,16 @@ export default async function DashboardPage() {
       }
       const { data: ri } = await supabase.from("risk_items").select("*").eq("project_id", p.id);
       risks = (ri || []) as RiskItemRow[];
-      totals[p.id] = fullBuildup(rates, items, p.markups as Markups, risks).totalProjectCost;
+      totals[p.id] =
+        p.estimate_mode === "client"
+          ? clientEstimate(
+              rates,
+              items,
+              p.markups as Markups,
+              simulateRiskRange(risks),
+              effectiveClientSettings(p.client_settings, p.project_date, currency)
+            ).outturnP90
+          : fullBuildup(rates, items, p.markups as Markups, risks).totalProjectCost;
     }
   }
 
@@ -58,15 +68,24 @@ export default async function DashboardPage() {
       </div>
 
       <div className="section" style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-        <form action={createBlankProject} style={{ display: "flex", gap: 8 }}>
+        <form action={createBlankProject} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <input type="text" name="name" placeholder="New project name" style={{ minWidth: 220 }} />
+          <select name="mode" defaultValue={defaultMode} aria-label="Estimate type">
+            <option value="contractor">Contractor bid</option>
+            <option value="client">Client / consultant estimate</option>
+          </select>
           <button type="submit" className="btn btn-primary">
             + New project
           </button>
         </form>
         <form action={createExampleProject}>
           <button type="submit" className="btn">
-            Load example project
+            Load contractor example
+          </button>
+        </form>
+        <form action={createClientExampleProject}>
+          <button type="submit" className="btn">
+            Load client example
           </button>
         </form>
       </div>
@@ -78,7 +97,7 @@ export default async function DashboardPage() {
               <th style={{ width: "40%" }}>Project</th>
               <th>Client</th>
               <th>Location</th>
-              <th className="num">Total project cost</th>
+              <th className="num">Total</th>
               <th style={{ width: 40 }}></th>
             </tr>
           </thead>
@@ -93,11 +112,28 @@ export default async function DashboardPage() {
             {projectRows.map((p) => (
               <tr key={p.id}>
                 <td>
-                  <Link href={`/dashboard/projects/${p.id}`}>{p.name}</Link>
+                  <Link href={`/dashboard/projects/${p.id}`}>{p.name}</Link>{" "}
+                  <span
+                    className="hint"
+                    style={{
+                      fontSize: 11,
+                      padding: "1px 6px",
+                      borderRadius: 4,
+                      border: "1px solid var(--line)",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {p.estimate_mode === "client" ? "Client estimate" : "Bid"}
+                  </span>
                 </td>
                 <td>{p.client || "—"}</td>
                 <td>{p.location || "—"}</td>
-                <td className="num mono">{formatMoney(totals[p.id] || 0, currency)}</td>
+                <td className="num mono">
+                  {formatMoney(totals[p.id] || 0, currency)}
+                  <div className="hint" style={{ fontSize: 11 }}>
+                    {p.estimate_mode === "client" ? "P90 outturn" : "Total project cost"}
+                  </div>
+                </td>
                 <td>
                   <form action={deleteProject}>
                     <input type="hidden" name="id" value={p.id} />

@@ -1,7 +1,20 @@
 "use client";
 
 import { createClient } from "@/lib/supabase/client";
-import type { ProjectRow, TeamMember } from "@/lib/types";
+import type { EstimateMode, ProjectRow, TeamMember } from "@/lib/types";
+
+const MODES: { id: EstimateMode; title: string; body: string }[] = [
+  {
+    id: "contractor",
+    title: "Contractor bid",
+    body: "Price the job to win it: preliminaries, risk, contingency, overhead and margin roll up to your tender (bid) price.",
+  },
+  {
+    id: "client",
+    title: "Client / consultant estimate",
+    body: "Estimate the project for the owner: base estimate plus P50/P90 contingency, outturn cost, estimate stage and tender comparison.",
+  },
+];
 
 export default function ProjectTab({
   project,
@@ -30,8 +43,50 @@ export default function ProjectTab({
     { key: "project_date", label: "Date", type: "date" },
   ];
 
+  const mode: EstimateMode = project.estimate_mode || "contractor";
+
   return (
     <div>
+      <div className="card" style={{ padding: "18px 24px", marginBottom: 18 }}>
+        <div className="field" style={{ marginBottom: 8 }}>
+          <label>Estimate type</label>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 12 }} role="radiogroup" aria-label="Estimate type">
+          {MODES.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              role="radio"
+              aria-checked={mode === m.id}
+              onClick={() => {
+                if (mode === m.id) return;
+                change("estimate_mode", m.id);
+                persist("estimate_mode", m.id);
+              }}
+              style={{
+                textAlign: "left",
+                padding: "12px 14px",
+                borderRadius: 8,
+                cursor: "pointer",
+                background: mode === m.id ? "var(--accent-soft)" : "var(--surface)",
+                border: `1.5px solid ${mode === m.id ? "var(--accent)" : "var(--line)"}`,
+                color: "var(--ink)",
+                font: "inherit",
+              }}
+            >
+              <div style={{ fontWeight: 600, marginBottom: 4 }}>
+                {mode === m.id ? "● " : "○ "}
+                {m.title}
+              </div>
+              <div style={{ fontSize: 12.5, color: "var(--ink-soft)", lineHeight: 1.45 }}>{m.body}</div>
+            </button>
+          ))}
+        </div>
+        <div className="hint" style={{ marginTop: 8 }}>
+          Switching only changes how the Summary tab presents the estimate. Your rates, quantities and risks stay as they are.
+        </div>
+      </div>
+
       <div className="card" style={{ padding: "22px 24px" }}>
         <div className="field-grid">
           {fields.map((f) => (

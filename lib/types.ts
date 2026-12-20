@@ -164,9 +164,40 @@ export interface ProjectRow {
   investigation_level: InvestigationLevel | null;
   /** Person who does the project check on this project's supplier invoices (two-step approval). */
   manager_user_id?: string | null;
+  /** "contractor" (a bid, the default) or "client" (an owner's estimate: base + P50/P90 contingency, outturn cost). */
+  estimate_mode?: EstimateMode;
+  /** Client mode only: how mature the estimate is, which sets its typical accuracy range. */
+  estimate_stage?: EstimateStage | null;
+  /** Client mode only: escalation, cash flow by year and tenders received. */
+  client_settings?: ClientSettings | null;
   created_by: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export type EstimateMode = "contractor" | "client";
+
+export type EstimateStage = "strategic" | "concept" | "detailed" | "pre_tender";
+
+/** One year of the client estimate's cash flow: its label (e.g. "2026–27") and share of spend in %. */
+export interface CashflowYear {
+  label: string;
+  share: number;
+}
+
+/** A tender (bid) received, compared against the pre-tender estimate. Price excludes tax. */
+export interface TenderEntry {
+  id: string;
+  name: string;
+  price: number;
+  notes?: string;
+}
+
+export interface ClientSettings {
+  /** Annual escalation rate in %, applied to each year's spend from the estimate date. */
+  escalationRatePct?: number;
+  cashflow?: CashflowYear[];
+  tenders?: TenderEntry[];
 }
 
 export interface CategoryRow {
@@ -415,6 +446,8 @@ export interface OrganizationRow {
   name: string;
   currency: string;
   unit_system: string;
+  /** Mode new projects start in: "contractor" (bids) or "client" (owner estimates). */
+  default_estimate_mode?: EstimateMode;
   created_at: string;
   /** "simple": anyone approves in one click. "two_step": submit, project check, approve within limit. */
   invoice_approval_mode?: InvoiceApprovalMode;

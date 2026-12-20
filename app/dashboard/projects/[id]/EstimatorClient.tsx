@@ -16,7 +16,7 @@ import type {
   TeamMember,
   RiskItemRow,
 } from "@/lib/types";
-import { fullBuildup } from "@/lib/calc";
+import { clientEstimate, effectiveClientSettings, fullBuildup, simulateRiskRange } from "@/lib/calc";
 import { formatMoney } from "@/lib/units";
 import { useOrgSettings } from "@/lib/OrgSettingsContext";
 import ProjectTab from "./ProjectTab";
@@ -124,6 +124,21 @@ export default function EstimatorClient({
     () => fullBuildup(rates, items, project.markups as Markups, risks),
     [rates, items, project.markups, risks]
   );
+  // One risk simulation shared by the header and the Summary tab, so the
+  // P50/P90 figures match everywhere on the page.
+  const riskRange = useMemo(() => simulateRiskRange(risks), [risks]);
+  const isClient = project.estimate_mode === "client";
+  const est = useMemo(
+    () =>
+      clientEstimate(
+        rates,
+        items,
+        project.markups as Markups,
+        riskRange,
+        effectiveClientSettings(project.client_settings, project.project_date, currency)
+      ),
+    [rates, items, project.markups, riskRange, project.client_settings, project.project_date, currency]
+  );
 
   return (
     <div>
@@ -141,10 +156,10 @@ export default function EstimatorClient({
           </div>
         </div>
         <div className="stamp">
-          Total project cost
+          {isClient ? "P90 outturn cost" : "Total project cost"}
           <br />
           <span className="mono" style={{ fontSize: 16, color: "var(--ink)" }}>
-            {formatMoney(build.totalProjectCost, currency)}
+            {formatMoney(isClient ? est.outturnP90 : build.totalProjectCost, currency)}
           </span>
         </div>
       </div>
@@ -157,7 +172,7 @@ export default function EstimatorClient({
         ))}
       </div>
       <div className="tabs">
-        {TAB_GROUPS.find((g) => g.id === activeGroup)!.tabs.map((t) => (
+        {TAB_GROUPS.find((g) => g.id === activeGroup)!.tabs.filter((t) => !(isClient && t.id === "positions")).map((t) => (
           <button key={t.id} className={activeTab === t.id ? "active" : ""} onClick={() => selectTab(t.id)}>
             {t.label}
           </button>
@@ -192,6 +207,7 @@ export default function EstimatorClient({
           risks={risks}
           rates={rates}
           build={build}
+          riskRange={riskRange}
           currency={currency}
         />
       )}
@@ -205,7 +221,7 @@ export default function EstimatorClient({
           currency={currency}
         />
       )}
-      {activeTab === "positions" && (
+      {activeTab === "positions" && !isClient && (
         <PositionsTab project={project} positions={positions} setPositions={setPositions} currency={currency} />
       )}
       {activeTab === "actuals" && (

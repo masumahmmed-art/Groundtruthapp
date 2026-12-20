@@ -58,6 +58,13 @@ const getFaqs = (us: boolean): Faq[] => [
     link: { href: "/drawing-takeoff", label: "About drawing takeoff" },
   },
   {
+    q: us ? "Can owners and engineers use it, not just contractors?" : "Can councils and consultants use it, not just contractors?",
+    a: us
+      ? "Yes. Any project can be a contractor bid or a client estimate. A client estimate shows the base estimate, P50 and P90 contingency from the risk register, outturn cost across the cash flow, the estimate stage with its typical accuracy range, and a comparison of bids against your engineer's estimate."
+      : "Yes. Any project can be a contractor bid or a client estimate. A client estimate shows the base estimate, P50 and P90 contingency from the risk register, current and outturn cost across the financial years, the estimate stage with its typical accuracy range, and a comparison of tenders against the pre-tender estimate.",
+    link: { href: "/try?mode=client", label: "Try the client sample" },
+  },
+  {
     q: "Where is my data stored, and who can see it?",
     a: us
       ? "Each company gets one private workspace that nobody outside your organization can see. Data is stored on Supabase servers in Singapore."
@@ -137,6 +144,7 @@ export default async function RootPage({ searchParams }: { searchParams: { regio
         <nav className="home-nav-sections" aria-label="Sections">
           <a href="#product">Product</a>
           <a href="#how">How it works</a>
+          <a href="#clients">{w("For clients", "For owners")}</a>
           <Link href="/pricing">Pricing</Link>
           <a href="#faq">FAQ</a>
           <Link href="/about">About</Link>
@@ -152,7 +160,7 @@ export default async function RootPage({ searchParams }: { searchParams: { regio
       <section className="home-hero">
         <div className="home-hero-inner">
           <div className="home-hero-copy">
-            <p className="home-hero-eyebrow">Built for civil contractors &amp; {w("quantity surveyors", "estimators")}</p>
+            <p className="home-hero-eyebrow">Built for civil contractors, {w("clients", "owners")} &amp; {w("quantity surveyors", "estimators")}</p>
             <h1>
               Build estimates from the ground up — not from a <span className="nowrap">gut-feel</span>{" "}
               <span className="nowrap">{w("per-metre", "per-foot")}</span> rate.
@@ -498,6 +506,46 @@ export default async function RootPage({ searchParams }: { searchParams: { regio
             <span role="cell">Actual cost and earned value tracked against the same rates</span>
           </div>
         </div>
+      </section>
+
+      <section className="home-section" id="clients" aria-labelledby="clients-title">
+        <p className="home-section-eyebrow">{w("For clients & consultants", "For owners & engineers")}</p>
+        <h2 id="clients-title">
+          {w("Estimate the project the way funding bodies ask for it", "Engineer's estimates with real risk ranges")}
+        </h2>
+        <p className="home-section-lead">
+          {w(
+            "Switch any project to a client estimate and the same rates, quantities and risk register become an owner's estimate: base estimate, P50 and P90 contingency, and outturn cost. Projects seeking Commonwealth funding must present both a P50 and a P90 estimate.",
+            "Switch any project to a client estimate and the same rates, quantities and risk register become an owner's estimate: base estimate, P50 and P90 contingency instead of a flat percentage, and cost escalated to the year it's spent."
+          )}
+        </p>
+        <div className="home-trust">
+          <div className="home-trust-item">
+            <span className="home-trust-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16M7 15c3-1 4-7 6-7s3 5 6 6" /></svg></span>
+            <h3>P50 and P90 contingency</h3>
+            <p>The risk register&apos;s Monte Carlo simulation, read as the P50 and P90 contingency on top of the base estimate.</p>
+          </div>
+          <div className="home-trust-item">
+            <span className="home-trust-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18h4v-5H4zM10 18h4V9h-4zM16 18h4V5h-4zM3 21h18" /></svg></span>
+            <h3>Outturn cost</h3>
+            <p>{w("Spread the spend across financial years and escalate it, for current and outturn P50 and P90.", "Spread the spend across years and escalate it, for current and outturn P50 and P90.")}</p>
+          </div>
+          <div className="home-trust-item">
+            <span className="home-trust-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-6 4 3 4-8 4 4M4 4v16h16" /></svg></span>
+            <h3>Estimate stages</h3>
+            <p>{w("Strategic, concept, detailed design or pre-tender,", "Planning, preliminary engineering, design or engineer's estimate,")} each with its typical accuracy range.</p>
+          </div>
+          <div className="home-trust-item">
+            <span className="home-trust-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM8 9h8M8 13h8M8 17h5" /></svg></span>
+            <h3>{w("Tender comparison", "Bid comparison")}</h3>
+            <p>{w("Enter tenders as they arrive and see each one against the pre-tender estimate, with big gaps flagged.", "Enter bids as they arrive and see each one against the engineer's estimate, with big gaps flagged.")}</p>
+          </div>
+        </div>
+        <p className="home-section-cta">
+          <Link href="/try?mode=client" className="btn">
+            {w("Try the council road upgrade sample", "Try the client estimate sample")} →
+          </Link>
+        </p>
       </section>
 
       <section className="home-section" aria-labelledby="realities-title">
