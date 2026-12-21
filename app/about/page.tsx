@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 export default function AboutPage() {
   return (
-    <SitePageShell
+    <SitePageShell current="about"
       eyebrow="About"
       title="Estimates you can defend, and cost control that follows them"
       lead="Ground Truth Estimator is cost estimating and cost control software for civil infrastructure contractors and quantity surveyors. It's an independent product, built in Australia."

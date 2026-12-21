@@ -1,3 +1,4 @@
+import MarketingNav from "@/lib/MarketingNav";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -155,40 +156,7 @@ export default async function RootPage({ searchParams }: { searchParams: { regio
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqStructuredData(faqs)) }}
       />
 
-      <header className="hp-nav">
-        <div className="hp-nav-inner">
-          <Link href="/" className="landing-nav-brand" style={{ textDecoration: "none" }}>
-            <span className="mark">GT</span>
-            <span className="landing-nav-name">Ground Truth Estimator</span>
-          </Link>
-          <nav className="hp-nav-sections" aria-label="Sections">
-            <a href="#product">Product</a>
-            <a href="#how">How it works</a>
-            <a href="#clients">{w("For clients", "For owners")}</a>
-            <Link href="/pricing">Pricing</Link>
-            <a href="#faq">FAQ</a>
-          </nav>
-          <nav className="hp-nav-actions" aria-label="Account">
-            <Link href="/login" className="hp-nav-login">Log in</Link>
-            <Link href={tryHref} className="btn btn-primary btn-sm">
-              Try free
-            </Link>
-            <details className="hp-menu">
-              <summary aria-label="Menu">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
-              </summary>
-              <div className="hp-menu-panel">
-                <a href="#product">Product</a>
-                <a href="#how">How it works</a>
-                <a href="#clients">{w("For clients", "For owners")}</a>
-                <Link href="/pricing">Pricing</Link>
-                <a href="#faq">FAQ</a>
-                <Link href="/login">Log in</Link>
-              </div>
-            </details>
-          </nav>
-        </div>
-      </header>
+      <MarketingNav home tryHref={tryHref} clientsLabel={w("For clients", "For owners")} />
 
       <section className="hp-hero">
         <div className="hp-hero-inner">
