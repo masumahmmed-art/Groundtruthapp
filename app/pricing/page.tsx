@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 export default function PricingPage() {
   return (
-    <SitePageShell
+    <SitePageShell current="pricing"
       eyebrow="Pricing"
       title="Free during early access"
       lead="Every feature is included at no cost while Ground Truth Estimator is in early access. No credit card required."

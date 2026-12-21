@@ -1,3 +1,4 @@
+import MarketingNav from "@/lib/MarketingNav";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -49,18 +50,7 @@ export default function DrawingTakeoffPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
       />
 
-      <header className="landing-nav">
-        <Link href="/" className="landing-nav-brand" style={{ textDecoration: "none" }}>
-          <span className="mark">GT</span>
-          <span className="landing-nav-name">Ground Truth Estimator</span>
-        </Link>
-        <nav className="landing-nav-links">
-          <Link href="/login">Log in</Link>
-          <Link href="/signup" className="btn btn-primary btn-sm">
-            Create workspace
-          </Link>
-        </nav>
-      </header>
+      <MarketingNav />
 
       <section className="landing-hero">
         <p className="landing-eyebrow">PDF drawing takeoff for civil estimating</p>

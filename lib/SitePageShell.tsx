@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import MarketingNav from "./MarketingNav";
 
 // Shared frame for the small public "company" pages (About, Pricing,
 // Privacy, Terms): the marketing nav, a title block, the content, and the
@@ -27,28 +28,20 @@ export default function SitePageShell({
   title,
   lead,
   updated,
+  current = null,
   children,
 }: {
   eyebrow: string;
   title: string;
   lead?: ReactNode;
   updated?: string;
+  /** Highlights this item in the menu. */
+  current?: "pricing" | "about" | null;
   children: ReactNode;
 }) {
   return (
     <div className="landing">
-      <header className="landing-nav">
-        <Link href="/" className="landing-nav-brand" style={{ textDecoration: "none" }}>
-          <span className="mark">GT</span>
-          <span className="landing-nav-name">Ground Truth Estimator</span>
-        </Link>
-        <nav className="landing-nav-links">
-          <Link href="/login">Log in</Link>
-          <Link href="/signup" className="btn btn-primary btn-sm">
-            Create workspace
-          </Link>
-        </nav>
-      </header>
+      <MarketingNav current={current} />
 
       <section className="landing-hero">
         <p className="landing-eyebrow">{eyebrow}</p>
