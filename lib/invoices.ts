@@ -1,5 +1,8 @@
 import type { SupplierInvoiceLineRow, SupplierInvoiceRow, SupplierInvoiceStatus, SupplierRow } from "@/lib/types";
 
+/** How many invoices the Invoices page loads at a time (older ones load on request). */
+export const INVOICE_PAGE_SIZE = 200;
+
 export const INVOICE_STATUS_LABELS: Record<SupplierInvoiceStatus, string> = {
   uploaded: "Uploaded",
   reading: "Reading…",

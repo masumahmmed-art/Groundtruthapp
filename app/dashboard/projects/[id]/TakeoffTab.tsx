@@ -459,7 +459,16 @@ export default function TakeoffTab({
     setPending(null);
     if (!tool || tool === "calibrate" || !selected) return;
     if (tool !== "count" && !currentScale) return;
+    // Re-checked here as points can change (Backspace) while the label box is open.
+    if ((tool === "length" && points.length < 2) || (tool === "area" && points.length < 3) || !points.length) {
+      setNotice(tool === "area" ? "An area needs at least 3 points." : tool === "length" ? "A length needs at least 2 points." : "Click at least one point.");
+      return;
+    }
     const value = measurementValue(tool, points, currentScale?.px_per_unit ?? 0);
+    if (!Number.isFinite(value) || value < 0) {
+      setNotice("That measurement couldn't be worked out. Check the page's scale and try again.");
+      return;
+    }
 
     const { data, error } = await supabase
       .from("takeoff_measurements")
@@ -475,7 +484,11 @@ export default function TakeoffTab({
       .select("*")
       .single();
 
-    if (!error && data) setMeasurements((prev) => [...prev, data as TakeoffMeasurementRow]);
+    if (error || !data) {
+      setNotice("Could not save the measurement: " + (error?.message || "unknown error"));
+      return; // keep the points so it can be retried
+    }
+    setMeasurements((prev) => [...prev, data as TakeoffMeasurementRow]);
     setPoints([]);
     setTool(null);
   }
@@ -487,13 +500,18 @@ export default function TakeoffTab({
   }
 
   async function deleteMeasurement(m: TakeoffMeasurementRow) {
-    await supabase.from("takeoff_measurements").delete().eq("id", m.id);
+    const { error } = await supabase.from("takeoff_measurements").delete().eq("id", m.id);
+    if (error) throw new Error("Could not delete the measurement: " + error.message);
     setMeasurements((prev) => prev.filter((x) => x.id !== m.id));
   }
 
   // --- push a measurement's quantity into the BoQ as a new line item -----
 
   async function pushToEstimate(m: TakeoffMeasurementRow, categoryId: string, description: string, unit: string, qty: number) {
+    if (!Number.isFinite(qty) || qty < 0) {
+      setNotice("Quantity must be 0 or more.");
+      return;
+    }
     const { data, error } = await supabase
       .from("line_items")
       // Same defaults as EstimateTab's "+ Add line item".

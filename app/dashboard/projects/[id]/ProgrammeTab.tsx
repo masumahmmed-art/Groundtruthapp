@@ -7,7 +7,10 @@ import type { CategoryRow, LineItemRow, ProjectRow, ProgrammeSnapshotCategoryRow
 import {
   categoryDurationDays,
   categoryTotal,
+  categoryWindow,
   directTotal,
+  hasInvertedDates,
+  parseLocalDate,
   plannedValueSchedule,
   predecessorDrivenStart,
   programmeWindow,
@@ -262,8 +265,18 @@ export default function ProgrammeTab({
                           type="date"
                           value={c.planned_end || ""}
                           min={c.planned_start || undefined}
+                          aria-invalid={hasInvertedDates(c) || undefined}
                           onChange={(e) => changeDate(c.id, "planned_end", e.target.value)}
                         />
+                        {hasInvertedDates(c) && (
+                          <div
+                            className="hint"
+                            style={{ color: "var(--danger)" }}
+                            title="Until it's fixed, this category's budget is spread evenly across the whole programme."
+                          >
+                            Ends before it starts
+                          </div>
+                        )}
                       </td>
                     </tr>
                   );
@@ -283,9 +296,10 @@ export default function ProgrammeTab({
             <>
               <div className="gantt">
                 {categories.map((c, i) => {
-                  const s = c.planned_start ? new Date(c.planned_start) : null;
-                  const e = c.planned_end ? new Date(c.planned_end) : null;
-                  const scheduled = Boolean(s && e && !isNaN(s.getTime()) && !isNaN(e.getTime()));
+                  const w = categoryWindow(c);
+                  const s = w?.start ?? null;
+                  const e = w?.end ?? null;
+                  const scheduled = Boolean(w);
                   const leftPct = scheduled ? Math.max(0, ((s!.getTime() - progWindow.start.getTime()) / windowSpanMs) * 100) : 0;
                   const widthPct = scheduled ? Math.max(1.5, ((e!.getTime() - s!.getTime()) / windowSpanMs) * 100) : 0;
                   const predecessor = c.predecessor_category_id ? categories.find((o) => o.id === c.predecessor_category_id) : undefined;
@@ -417,7 +431,11 @@ export default function ProgrammeTab({
                               const current = row.category_id ? categories.find((c) => c.id === row.category_id) : undefined;
                               const shiftDays =
                                 current?.planned_end && row.planned_end
-                                  ? Math.round((new Date(current.planned_end).getTime() - new Date(row.planned_end).getTime()) / 86400000)
+                                  ? (() => {
+                                      const a = parseLocalDate(current.planned_end);
+                                      const b = parseLocalDate(row.planned_end);
+                                      return a && b ? Math.round((a.getTime() - b.getTime()) / 86400000) : null;
+                                    })()
                                   : null;
                               return (
                                 <tr key={row.id}>

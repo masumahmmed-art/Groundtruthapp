@@ -313,6 +313,7 @@ tr:hover .row-delete, .comp-row:hover .row-delete, .row-delete:focus-visible, .r
 }
 .confirm-pop p { margin: 0 0 10px; font-size: 13.5px; line-height: 1.45; color: var(--ink); white-space: normal; text-align: left; }
 .confirm-pop-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.confirm-pop .confirm-pop-error { color: var(--danger); font-size: 12.5px; }
 
 .field { display: flex; flex-direction: column; gap: 4px; }
 .field label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-faint); font-weight: 600; }

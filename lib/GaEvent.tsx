@@ -36,14 +36,39 @@ export default function GaEvent({ name, params }: { name: string; params?: Recor
     const dedupeKey = `ga_event_once:${name}`;
     try {
       if (sessionStorage.getItem(dedupeKey)) return;
-      sessionStorage.setItem(dedupeKey, "1");
     } catch {
       // sessionStorage can throw in some locked-down browser contexts
-      // (private browsing, disabled storage) — fall through and fire
-      // anyway rather than silently losing the event.
+      // (private browsing, disabled storage) — carry on and fire anyway
+      // rather than silently losing the event.
     }
 
-    window.gtag?.("event", name, params);
+    // The GA script loads after the page, so gtag may not exist yet. Wait
+    // for it (up to ~10 s), and only mark the event as sent once it really
+    // was — otherwise a slow script, or one blocked by an ad blocker, would
+    // mark it sent and it could never be recorded in this tab.
+    let tries = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const attempt = () => {
+      timer = undefined;
+      if (typeof window.gtag === "function") {
+        window.gtag("event", name, params);
+        try {
+          sessionStorage.setItem(dedupeKey, "1");
+        } catch {
+          /* see above */
+        }
+        return;
+      }
+      if (++tries < 40) timer = setTimeout(attempt, 250);
+    };
+    attempt();
+    return () => {
+      // Unmounted while still waiting (or Strict Mode's test unmount): allow the next mount to try again.
+      if (timer) {
+        clearTimeout(timer);
+        fired.current = false;
+      }
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [name]);
 

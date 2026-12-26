@@ -3,7 +3,13 @@
 import DeleteButton from "@/lib/DeleteButton";
 import { createClient } from "@/lib/supabase/client";
 import type { CashflowYear, ClientSettings, EstimateStage, ProjectRow, TenderEntry } from "@/lib/types";
-import { ESTIMATE_STAGES, RISK_SIMULATION_ITERATIONS, effectiveClientSettings, type ClientEstimate } from "@/lib/calc";
+import {
+  ESTIMATE_STAGES,
+  RISK_SIMULATION_ITERATIONS,
+  effectiveClientSettings,
+  escalationYearFactors,
+  type ClientEstimate,
+} from "@/lib/calc";
 import { formatMoney } from "@/lib/units";
 
 function newId() {
@@ -42,7 +48,7 @@ export default function ClientEstimatePanel({
   const stage = project.estimate_stage || null;
   const stageInfo = stage ? ESTIMATE_STAGES[stage] : null;
   const money = (n: number) => formatMoney(n, currency);
-  const shareTotal = cashflow.reduce((s, r) => s + (r.share || 0), 0);
+  const shareTotal = cashflow.reduce((s, r) => s + Math.max(0, r.share || 0), 0);
 
   function updateSettings(next: ClientSettings, persist = true) {
     setProject((p) => ({ ...p, client_settings: next }));
@@ -62,11 +68,12 @@ export default function ClientEstimatePanel({
     updateSettings({ ...settings, tenders: rows }, persist);
   }
 
-  // Per-year escalation, matching escalationFactor() in lib/calc.ts.
+  // Per-year escalation — the same factors escalationFactor() in lib/calc.ts weights together.
+  const factors = escalationYearFactors(settings);
   const yearRows = cashflow.map((r, i) => {
-    const f = Math.pow(1 + rate / 100, i + 0.5);
-    const share = shareTotal ? (r.share || 0) / shareTotal : 0;
-    return { ...r, factor: rate ? f : 1, p50: est.currentP50 * share * (rate ? f : 1), p90: est.currentP90 * share * (rate ? f : 1) };
+    const f = factors[i] ?? 1;
+    const share = shareTotal > 0 ? Math.max(0, r.share || 0) / shareTotal : 0;
+    return { ...r, factor: f, p50: est.currentP50 * share * f, p90: est.currentP90 * share * f };
   });
 
   const lowest = tenders.filter((t) => t.price > 0).reduce<TenderEntry | null>((m, t) => (!m || t.price < m.price ? t : m), null);

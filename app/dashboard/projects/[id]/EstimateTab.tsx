@@ -4,7 +4,7 @@ import DeleteButton from "@/lib/DeleteButton";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { BuildupComponent, CategoryRow, LineItemRow, ProjectRow, RateItemRow } from "@/lib/types";
-import { categoryTotal, directTotal, itemUnitRate, numFmt, rateById } from "@/lib/calc";
+import { categoryTotal, directTotal, itemUnitRate, missingRateRefs, numFmt, rateById } from "@/lib/calc";
 import { formatMoney, convertedDisplay, type UnitSystem } from "@/lib/units";
 import ImportDialog from "./ImportDialog";
 
@@ -124,6 +124,7 @@ export default function EstimateTab({
   }
 
   const direct = directTotal(rates, items);
+  const brokenRates = missingRateRefs(rates, items);
 
   return (
     <div>
@@ -138,6 +139,24 @@ export default function EstimateTab({
           <span className="mono" style={{ fontSize: 16, color: "var(--ink)" }}>{formatMoney(direct, currency)}</span>
         </div>
       </div>
+
+      {brokenRates.length > 0 && (
+        <div className="note" role="alert" style={{ marginBottom: 14 }}>
+          <span>⚠</span>
+          <span>
+            <b>
+              {brokenRates.length === 1 ? "1 line item uses" : `${brokenRates.length} line items use`} a rate that&apos;s no
+              longer in the Rate Library
+            </b>{" "}
+            and {brokenRates.length === 1 ? "is" : "are"} costed at 0 for that part:{" "}
+            {brokenRates
+              .slice(0, 5)
+              .map((b) => b.item.description || "Untitled item")
+              .join(", ")}
+            {brokenRates.length > 5 ? ` and ${brokenRates.length - 5} more` : ""}. Open each one and pick a current rate.
+          </span>
+        </div>
+      )}
 
       {categories.map((cat) => {
         const catItems = items.filter((i) => i.category_id === cat.id);
@@ -435,7 +454,14 @@ function BuildupColumn({
         const cost = (r?.rate || 0) * (c.perUnit || 0);
         return (
           <div className="comp-row" key={idx}>
-            <select value={c.ref} onChange={(e) => onChange(idx, { ref: e.target.value })}>
+            <select
+              value={c.ref}
+              aria-invalid={!r || undefined}
+              style={!r ? { borderColor: "var(--danger)" } : undefined}
+              onChange={(e) => onChange(idx, { ref: e.target.value })}
+            >
+              {/* Without this, a deleted rate would show as the first rate in the list while costing 0. */}
+              {!r && <option value={c.ref} disabled>Rate deleted — pick another</option>}
               {rates.map((rr) => (
                 <option key={rr.id} value={rr.id}>{rr.name}</option>
               ))}

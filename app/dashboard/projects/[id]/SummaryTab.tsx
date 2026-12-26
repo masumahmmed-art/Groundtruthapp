@@ -532,6 +532,12 @@ export default function SummaryTab({
               blending that into a single number, this simulates many versions of the project and reads off the
               spread. Use it to show a client or tender/bid panel a defensible range, not just one point figure.
             </p>
+            <p style={{ fontSize: 12.5, color: "var(--ink-soft)" }}>
+              P10 and P90 are the 10th and 90th percentiles of the simulated outcomes: 1 in 10 came in below P10,
+              and 1 in 10 above P90. &ldquo;Expected (mean)&rdquo; is the probability-weighted average of the register
+              (probability × impact, added up), not a simulated figure. With a few large but unlikely risks it can sit
+              well above the typical (P50) outcome. Risks are treated as independent of each other.
+            </p>
           </HowItWorks>
           <div className="card rate-table-wrap" style={{ boxShadow: "none", border: "1px solid var(--line)" }}>
             <table className="markup-table">
@@ -551,7 +557,7 @@ export default function SummaryTab({
                   <td className="num mono">{formatMoney(buildLow.totalProjectCost, currency)}</td>
                 </tr>
                 <tr className="grand-total-row">
-                  <td className="label-cell">Expected</td>
+                  <td className="label-cell">Expected (mean)</td>
                   <td className="num mono">{formatMoney(riskRange.expected, currency)}</td>
                   <td className="num mono">{formatMoney(build.contractPrice, currency)}</td>
                   <td className="num mono">{formatMoney(build.totalProjectCost, currency)}</td>
