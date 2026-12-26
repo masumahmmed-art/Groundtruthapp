@@ -18,26 +18,66 @@ import type {
   RiskItemRow,
 } from "@/lib/types";
 
+/**
+ * Parses a date for calculation. A plain "YYYY-MM-DD" (how every date
+ * column is stored) is read as that calendar day in LOCAL time. `new
+ * Date("2027-03-01")` would read it as midnight UTC instead, which in the
+ * Americas is still 28 February — enough to shift a month or a year.
+ * Anything else falls back to the browser's parser. Returns null for
+ * missing or invalid dates, including impossible days like 2027-02-30.
+ */
+export function parseLocalDate(s: string | null | undefined): Date | null {
+  if (!s) return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s.trim());
+  if (m) {
+    const y = Number(m[1]);
+    const mo = Number(m[2]) - 1;
+    const d = Number(m[3]);
+    const out = new Date(y, mo, d);
+    if (out.getFullYear() !== y || out.getMonth() !== mo || out.getDate() !== d) return null;
+    return out;
+  }
+  const out = new Date(s);
+  return isNaN(out.getTime()) ? null : out;
+}
+
+/** A finite number, or `fallback` for NaN, Infinity, null or undefined. */
+function finiteOr(n: unknown, fallback: number): number {
+  return typeof n === "number" && Number.isFinite(n) ? n : fallback;
+}
+
+/** A risk's probability as a usable 0–100 figure. */
+function riskProbability(risk: RiskItemRow): number {
+  return Math.min(100, Math.max(0, finiteOr(risk.probability, 0)));
+}
+
 /** True when a risk has a usable min/max range in addition to its `impact` (likely) figure. */
 function hasImpactRange(risk: RiskItemRow): boolean {
   return (
     typeof risk.impact_min === "number" &&
     typeof risk.impact_max === "number" &&
+    Number.isFinite(risk.impact_min) &&
+    Number.isFinite(risk.impact_max) &&
     (risk.impact_max as number) > (risk.impact_min as number)
   );
 }
 
+/** The impact figure, with a blank or invalid value treated as 0 rather than poisoning every total with NaN. */
+function fixedImpact(risk: RiskItemRow): number {
+  return finiteOr(risk.impact, 0);
+}
+
 /** The "likely" value clamped inside [min, max], for risks that have a range set. */
 function likelyImpact(risk: RiskItemRow): number {
-  if (!hasImpactRange(risk)) return risk.impact;
+  if (!hasImpactRange(risk)) return fixedImpact(risk);
   const min = risk.impact_min as number;
   const max = risk.impact_max as number;
-  return Math.min(Math.max(risk.impact, min), max);
+  return Math.min(Math.max(fixedImpact(risk), min), max);
 }
 
 /** Mean of a triangular(min, likely, max) distribution — used for the deterministic expected value. */
 function meanImpact(risk: RiskItemRow): number {
-  if (!hasImpactRange(risk)) return risk.impact;
+  if (!hasImpactRange(risk)) return fixedImpact(risk);
   const min = risk.impact_min as number;
   const max = risk.impact_max as number;
   return (min + likelyImpact(risk) + max) / 3;
@@ -71,12 +111,12 @@ function sampleTriangular(min: number, likely: number, max: number, rand: () => 
 
 /** One simulated cost impact for a risk, if it occurs — a random draw from its range, or its fixed impact figure if no range is set. */
 function sampleImpact(risk: RiskItemRow, rand: () => number = Math.random): number {
-  if (!hasImpactRange(risk)) return risk.impact;
+  if (!hasImpactRange(risk)) return fixedImpact(risk);
   return sampleTriangular(risk.impact_min as number, likelyImpact(risk), risk.impact_max as number, rand);
 }
 
 export function riskAllowance(risk: RiskItemRow): number {
-  return (risk.probability / 100) * meanImpact(risk);
+  return (riskProbability(risk) / 100) * meanImpact(risk);
 }
 
 export function totalRiskAllowance(risks: RiskItemRow[]): number {
@@ -87,12 +127,37 @@ export function rateById(rates: RateItemRow[], id: string): RateItemRow | undefi
   return rates.find((r) => r.id === id);
 }
 
+/**
+ * Unit cost of one build-up list (labour, plant, material or subcontract).
+ * A component whose rate has since been deleted from the Rate Library
+ * counts as 0 — use missingRateRefs() to find and flag those, so a gap in
+ * the estimate is never silent.
+ */
 export function compUnitCost(rates: RateItemRow[], list: BuildupComponent[] | undefined | null): number {
   if (!list) return 0;
   return list.reduce((sum, c) => {
     const r = rateById(rates, c.ref);
-    return sum + (r ? c.perUnit * r.rate : 0);
+    return sum + (r ? finiteOr(c.perUnit, 0) * finiteOr(r.rate, 0) : 0);
   }, 0);
+}
+
+/**
+ * Line items (build-up mode only) with a component that points at a rate no
+ * longer in the Rate Library. Those components are costed at 0, so the
+ * Estimate tab warns about them.
+ */
+export function missingRateRefs(rates: RateItemRow[], items: LineItemRow[]): { item: LineItemRow; refs: string[] }[] {
+  const known = new Set(rates.map((r) => r.id));
+  const out: { item: LineItemRow; refs: string[] }[] = [];
+  for (const item of items) {
+    if (item.rate_mode === "flat") continue;
+    const refs: string[] = [];
+    for (const list of [item.labour, item.plant, item.material, item.subcontract]) {
+      for (const c of list || []) if (c.ref && !known.has(c.ref) && !refs.includes(c.ref)) refs.push(c.ref);
+    }
+    if (refs.length) out.push({ item, refs });
+  }
+  return out;
 }
 
 /**
@@ -267,8 +332,23 @@ export const RISK_SIMULATION_ITERATIONS = 8000;
  * sample a triangular(min, likely, max) distribution for the cost impact
  * itself, for any risk where a min/max range has been entered — for risks
  * with just a single impact figure, that fixed figure is used as before.
+ *
+ * What the four figures are:
+ *   low / p50 / high — the 10th, 50th and 90th percentiles of the simulated
+ *     totals (nearest-rank on the sorted results). P50 is the median, so
+ *     half the simulated projects came in at or below it.
+ *   expected — the deterministic mean (sum of probability × mean impact),
+ *     NOT a simulated figure. With a few large, unlikely risks the mean
+ *     can sit well above P50; that is expected, not an error.
+ *
+ * `iterations` must be a whole number of at least 1 (a RangeError
+ * otherwise). Probabilities are clamped to 0–100 and a blank or invalid
+ * impact counts as 0, so one bad row can't turn every figure into NaN.
  */
 export function simulateRiskRange(risks: RiskItemRow[], iterations: number = RISK_SIMULATION_ITERATIONS): RiskRange {
+  if (!Number.isInteger(iterations) || iterations < 1) {
+    throw new RangeError(`simulateRiskRange: iterations must be a whole number of at least 1 (got ${iterations})`);
+  }
   const expected = totalRiskAllowance(risks);
   if (!risks.length) return { low: 0, p50: 0, expected: 0, high: 0 };
 
@@ -277,7 +357,7 @@ export function simulateRiskRange(risks: RiskItemRow[], iterations: number = RIS
   for (let i = 0; i < iterations; i++) {
     let sum = 0;
     for (const r of risks) {
-      if (rand() * 100 < r.probability) sum += sampleImpact(r, rand);
+      if (rand() * 100 < riskProbability(r)) sum += sampleImpact(r, rand);
     }
     totals[i] = sum;
   }
@@ -323,9 +403,9 @@ export const ESTIMATE_STAGES: Record<
 
 /** Default yearly cash flow for a new client estimate, from the estimate date (Australian financial years for AUD/NZD, calendar years otherwise). */
 export function defaultCashflow(projectDate: string, currency: string): CashflowYear[] {
-  const d = projectDate ? new Date(projectDate) : new Date();
-  const y = isNaN(d.getTime()) ? new Date().getFullYear() : d.getFullYear();
-  const m = isNaN(d.getTime()) ? new Date().getMonth() : d.getMonth();
+  const d = parseLocalDate(projectDate) || new Date();
+  const y = d.getFullYear();
+  const m = d.getMonth();
   const shares = [30, 50, 20];
   if (currency === "AUD" || currency === "NZD") {
     const fyStart = m >= 6 ? y : y - 1; // FY runs 1 July – 30 June
@@ -349,17 +429,55 @@ export function effectiveClientSettings(
   };
 }
 
+/** The first four-digit year in a cash-flow label ("2027–28" → 2027, "FY2029" → 2029), or null. */
+function labelYear(label: string | null | undefined): number | null {
+  const m = /(?:^|\D)((?:19|20|21)\d{2})(?!\d)/.exec(label || "");
+  return m ? Number(m[1]) : null;
+}
+
 /**
- * Escalation factor for a yearly cash flow: each year's share of spend is
+ * How many years after the first cash-flow row each row falls. Taken from
+ * the year in each row's label, so a skipped year ("2027–28", then
+ * "2029–30") is timed correctly. If any label has no year, or the years
+ * don't strictly increase, the rows are taken as consecutive years in the
+ * order listed (the original behaviour).
+ */
+export function cashflowYearOffsets(rows: CashflowYear[]): number[] {
+  const years = rows.map((r) => labelYear(r.label));
+  const usable =
+    years.length > 0 &&
+    years.every((y) => y !== null) &&
+    years.every((y, i) => i === 0 || (y as number) > (years[i - 1] as number));
+  if (!usable) return rows.map((_, i) => i);
+  return years.map((y) => (y as number) - (years[0] as number));
+}
+
+/**
+ * Per-row escalation factors for a yearly cash flow: each year's spend is
  * escalated from the estimate date to the middle of that year,
- * (1 + rate)^(i + 0.5), and the results are weighted by share.
+ * (1 + rate)^(offset + 0.5), where offset is the row's year count after
+ * the first row (see cashflowYearOffsets). The first row is assumed to be
+ * the year the estimate is dated in.
+ */
+export function escalationYearFactors(settings: ClientSettings | null | undefined): number[] {
+  const rate = finiteOr(settings?.escalationRatePct, 0) / 100;
+  const rows = settings?.cashflow || [];
+  const offsets = cashflowYearOffsets(rows);
+  return rows.map((_, i) => (rate ? Math.pow(1 + rate, offsets[i] + 0.5) : 1));
+}
+
+/**
+ * Escalation factor for a whole yearly cash flow: each year's factor (see
+ * escalationYearFactors) weighted by that year's share of spend.
  */
 export function escalationFactor(settings: ClientSettings | null | undefined): number {
-  const rate = (settings?.escalationRatePct || 0) / 100;
-  const rows = (settings?.cashflow || []).filter((r) => r.share > 0);
-  const total = rows.reduce((s, r) => s + r.share, 0);
+  const rate = finiteOr(settings?.escalationRatePct, 0) / 100;
+  const rows = settings?.cashflow || [];
+  const factors = escalationYearFactors(settings);
+  const share = (r: CashflowYear) => Math.max(0, finiteOr(r.share, 0));
+  const total = rows.reduce((s, r) => s + share(r), 0);
   if (!rate || !total) return 1;
-  return rows.reduce((sum, r, i) => sum + (r.share / total) * Math.pow(1 + rate, i + 0.5), 0);
+  return rows.reduce((sum, r, i) => sum + (share(r) / total) * factors[i], 0);
 }
 
 export interface ClientEstimate {
@@ -654,25 +772,33 @@ export interface CashFlowMonth {
  * month", not a contractual payment schedule.
  */
 export function cashFlowSchedule(totalProjectCost: number, months: number, startDate: string): CashFlowMonth[] {
-  const n = Math.max(1, Math.round(months || 1));
-  const monthly = totalProjectCost / n;
+  const n = Math.max(1, Math.round(finiteOr(months, 1) || 1));
+  const total = finiteOr(totalProjectCost, 0);
 
-  const start = new Date(startDate || new Date().toISOString().slice(0, 10));
-  const startYear = isNaN(start.getTime()) ? new Date().getFullYear() : start.getFullYear();
-  const startMonth = isNaN(start.getTime()) ? new Date().getMonth() : start.getMonth();
+  // Allocate in whole cents so the months add up to the total exactly
+  // (100 over 3 months = 33.33 + 33.33 + 33.34): every month gets the
+  // rounded-down share and the leftover cents go in the last month.
+  const totalCents = Math.round(total * 100);
+  const baseCents = Math.trunc(totalCents / n);
+  const lastCents = totalCents - baseCents * (n - 1);
+
+  const start = parseLocalDate(startDate) || new Date();
+  const startYear = start.getFullYear();
+  const startMonth = start.getMonth();
 
   const fmt = new Intl.DateTimeFormat("en-AU", { month: "short", year: "numeric" });
 
   const rows: CashFlowMonth[] = [];
-  let cumulative = 0;
+  let cumulativeCents = 0;
   for (let i = 0; i < n; i++) {
-    cumulative += monthly;
+    const cents = i === n - 1 ? lastCents : baseCents;
+    cumulativeCents += cents;
     const d = new Date(startYear, startMonth + i, 1);
     rows.push({
       label: fmt.format(d),
-      amount: monthly,
-      cumulative,
-      cumulativePct: totalProjectCost > 0 ? (cumulative / totalProjectCost) * 100 : 0,
+      amount: cents / 100,
+      cumulative: cumulativeCents / 100,
+      cumulativePct: totalCents > 0 ? (cumulativeCents / totalCents) * 100 : 0,
     });
   }
   return rows;
@@ -782,23 +908,43 @@ function monthsBetween(a: MonthKey, b: MonthKey): number {
   return (b.year - a.year) * 12 + (b.month - a.month);
 }
 function parseDateSafe(s: string | null | undefined): Date | null {
-  if (!s) return null;
-  const d = new Date(s);
-  return isNaN(d.getTime()) ? null : d;
+  return parseLocalDate(s);
+}
+
+/**
+ * A category's planned window, or null if it isn't properly scheduled:
+ * either date missing, or an end date before the start date. An inverted
+ * window is treated as unscheduled rather than guessed at — the Programme
+ * tab flags it so it can be fixed.
+ */
+export function categoryWindow(cat: CategoryRow): { start: Date; end: Date } | null {
+  const start = parseDateSafe(cat.planned_start);
+  const end = parseDateSafe(cat.planned_end);
+  if (!start || !end || end < start) return null;
+  return { start, end };
+}
+
+/** True when a category has both dates but its end is before its start. */
+export function hasInvertedDates(cat: CategoryRow): boolean {
+  const s = parseDateSafe(cat.planned_start);
+  const e = parseDateSafe(cat.planned_end);
+  return !!s && !!e && e < s;
 }
 
 /**
  * The overall programme window — the earliest planned_start and latest
- * planned_end across every category that has BOTH dates set. Returns null
- * if no category has been scheduled yet (nothing to show a Programme for).
+ * planned_end across every category that has BOTH dates set (in the right
+ * order). Returns null if no category has been scheduled yet (nothing to
+ * show a Programme for).
  */
 export function programmeWindow(categories: CategoryRow[]): { start: Date; end: Date } | null {
   let start: Date | null = null;
   let end: Date | null = null;
   for (const c of categories) {
-    const s = parseDateSafe(c.planned_start);
-    const e = parseDateSafe(c.planned_end);
-    if (!s || !e) continue;
+    const w = categoryWindow(c);
+    if (!w) continue;
+    const s = w.start;
+    const e = w.end;
     if (!start || s < start) start = s;
     if (!end || e > end) end = e;
   }
@@ -831,12 +977,13 @@ export function plannedValueSchedule(
 
   for (const cat of categories) {
     const budget = categoryTotal(rates, items, cat.id);
-    if (budget <= 0) continue;
-    const s = parseDateSafe(cat.planned_start);
-    const e = parseDateSafe(cat.planned_end);
-    if (s && e) {
-      const catStart = toMonthKey(s);
-      const catEnd = toMonthKey(e);
+    // Negative budgets (credits, deductions) are spread like any other so
+    // Planned Value still ties back to the direct-cost total.
+    if (!budget) continue;
+    const w = categoryWindow(cat);
+    if (w) {
+      const catStart = toMonthKey(w.start);
+      const catEnd = toMonthKey(w.end);
       const catMonths = Math.max(1, monthsBetween(catStart, catEnd) + 1);
       const perMonth = budget / catMonths;
       const offset = monthsBetween(startKey, catStart);
@@ -863,7 +1010,7 @@ export function plannedValueSchedule(
       label: fmt.format(d),
       amount: monthlyTotals[i],
       cumulative,
-      cumulativePct: grandTotal > 0 ? (cumulative / grandTotal) * 100 : 0,
+      cumulativePct: grandTotal !== 0 ? (cumulative / grandTotal) * 100 : 0,
     });
   }
   return rows;
@@ -882,8 +1029,12 @@ export function plannedValueSchedule(
 export function categoryDurationDays(cat: CategoryRow): number | null {
   const s = parseDateSafe(cat.planned_start);
   const e = parseDateSafe(cat.planned_end);
-  if (!s || !e) return null;
-  return Math.round((e.getTime() - s.getTime()) / 86400000) + 1;
+  if (!s || !e || e < s) return null; // inverted dates: flagged on the Programme tab, no duration
+  // Count calendar days via UTC so a daylight-saving change in between doesn't knock it out by one.
+  const days = Math.round(
+    (Date.UTC(e.getFullYear(), e.getMonth(), e.getDate()) - Date.UTC(s.getFullYear(), s.getMonth(), s.getDate())) / 86400000
+  );
+  return days + 1;
 }
 
 /**
@@ -1011,7 +1162,9 @@ export function actualDjcByCategory(actualCosts: ActualCostRow[]): Record<string
 
 /** Earned Value of one line item: its full budgeted total × how complete it is (0-100%). This is the per-line-item granularity chosen for this app's Earned Value tracking. */
 export function lineItemEarnedValue(rates: RateItemRow[], item: LineItemRow): number {
-  return itemLineTotal(rates, item) * ((item.percent_complete || 0) / 100);
+  // Clamped: an item can't earn more than its budget, or less than nothing, whatever was typed or imported.
+  const pct = Math.min(100, Math.max(0, finiteOr(item.percent_complete, 0)));
+  return itemLineTotal(rates, item) * (pct / 100);
 }
 
 /** Total Earned Value (EV) across every line item — see lineItemEarnedValue. This is the direct-cost-only EV figure to compare against the Programme tab's Planned Value (PV) and the Actuals tab's Actual Cost (AC) for CV/SV/CPI/SPI. */

@@ -82,7 +82,7 @@ function CalibrateForm({
   const [distance, setDistance] = useState("10");
   const [unit, setUnit] = useState(defaultUnit);
   const dist = parseFloat(distance);
-  const valid = dist > 0;
+  const valid = Number.isFinite(dist) && dist > 0;
 
   return (
     <form
@@ -100,7 +100,10 @@ function CalibrateForm({
       </div>
       <div className="field" style={{ width: 90 }}>
         <label>Unit</label>
-        <input type="text" placeholder="m" value={unit} onChange={(e) => setUnit(e.target.value)} />
+        <input type="text" placeholder="m" list="scale-units" maxLength={12} value={unit} onChange={(e) => setUnit(e.target.value)} />
+        <datalist id="scale-units">
+          {["m", "mm", "km", "ft", "in", "yd"].map((u) => <option key={u} value={u} />)}
+        </datalist>
       </div>
       <button type="submit" className="btn btn-sm" disabled={!valid}>Set scale</button>
       <button type="button" className="btn btn-sm btn-ghost" onClick={onCancel}>Cancel</button>

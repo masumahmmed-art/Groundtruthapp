@@ -9,6 +9,7 @@ import { useOrgSettings } from "@/lib/OrgSettingsContext";
 import { formatMoney } from "@/lib/units";
 import {
   ACCEPTED_INVOICE_TYPES,
+  INVOICE_PAGE_SIZE,
   INVOICE_STATUS_COLOURS,
   INVOICE_STATUS_LABELS,
   MAX_INVOICE_BYTES,
@@ -40,6 +41,8 @@ export default function InvoicesClient({
   const [allowance, setAllowance] = useState<InvoiceReadAllowance | null>(initialAllowance);
   const [messages, setMessages] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [hasMore, setHasMore] = useState(initialInvoices.length >= INVOICE_PAGE_SIZE);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [filter, setFilter] = useState<"mine" | "open" | "all">(actionableIds.length ? "mine" : "open");
   const fileInput = useRef<HTMLInputElement>(null);
@@ -65,51 +68,92 @@ export default function InvoicesClient({
     setBusy(true);
     const notes: string[] = [];
 
-    for (const file of list) {
-      if (!ACCEPTED_INVOICE_TYPES.includes(file.type)) {
-        notes.push(`${file.name}: only PDF, JPG or PNG files can be uploaded.`);
-        continue;
-      }
-      if (file.size > MAX_INVOICE_BYTES) {
-        notes.push(`${file.name}: larger than 10 MB. Try a smaller scan.`);
-        continue;
-      }
+    try {
+      for (const file of list) {
+        try {
+          if (!ACCEPTED_INVOICE_TYPES.includes(file.type)) {
+            notes.push(`${file.name}: only PDF, JPG or PNG files can be uploaded.`);
+            continue;
+          }
+          if (file.size > MAX_INVOICE_BYTES) {
+            notes.push(`${file.name}: larger than 10 MB. Try a smaller scan.`);
+            continue;
+          }
 
-      const id = crypto.randomUUID();
-      const path = `${orgId}/${id}.${extensionFor(file)}`;
-      const { error: upErr } = await supabase.storage.from("invoices").upload(path, file, { contentType: file.type });
-      if (upErr) {
-        notes.push(`${file.name}: upload failed (${upErr.message}).`);
-        continue;
-      }
-      const { data: row, error: insErr } = await supabase
-        .from("supplier_invoices")
-        .insert({ id, org_id: orgId, file_path: path, file_name: file.name, file_size: file.size, status: "uploaded" })
-        .select("*")
-        .single();
-      if (insErr || !row) {
-        await supabase.storage.from("invoices").remove([path]);
-        notes.push(`${file.name}: couldn't save (${insErr?.message || "unknown error"}).`);
-        continue;
-      }
-      setInvoices((prev) => [{ ...(row as SupplierInvoiceRow), status: "reading" }, ...prev]);
+          const id = crypto.randomUUID();
+          const path = `${orgId}/${id}.${extensionFor(file)}`;
+          const { error: upErr } = await supabase.storage.from("invoices").upload(path, file, { contentType: file.type });
+          if (upErr) {
+            notes.push(`${file.name}: upload failed (${upErr.message}).`);
+            continue;
+          }
+          const { data: row, error: insErr } = await supabase
+            .from("supplier_invoices")
+            .insert({ id, org_id: orgId, file_path: path, file_name: file.name, file_size: file.size, status: "uploaded" })
+            .select("*")
+            .single();
+          if (insErr || !row) {
+            await supabase.storage.from("invoices").remove([path]);
+            notes.push(`${file.name}: couldn't save (${insErr?.message || "unknown error"}).`);
+            continue;
+          }
+          setInvoices((prev) => [{ ...(row as SupplierInvoiceRow), status: "reading" }, ...prev]);
 
-      const { error: readErr } = await supabase.functions.invoke("read-invoice", { body: { invoice_id: id } });
-      if (readErr) notes.push(`${file.name}: ${await readInvoiceErrorMessage(readErr)}`);
-      await refreshInvoice(id);
+          const { error: readErr } = await supabase.functions.invoke("read-invoice", { body: { invoice_id: id } });
+          if (readErr) notes.push(`${file.name}: ${await readInvoiceErrorMessage(readErr)}`);
+          await refreshInvoice(id);
+        } catch (e) {
+          // A network drop or unexpected error on one file shouldn't stop the rest or leave the page stuck on "Uploading…".
+          notes.push(`${file.name}: something went wrong (${e instanceof Error ? e.message : "unknown error"}). Refresh to see where it got to.`);
+        }
+      }
+      await refreshAllowance().catch(() => {});
+    } finally {
+      setMessages(notes);
+      setBusy(false);
+      if (fileInput.current) fileInput.current.value = "";
     }
-
-    await refreshAllowance();
-    setMessages(notes);
-    setBusy(false);
-    if (fileInput.current) fileInput.current.value = "";
   }
 
   async function remove(inv: SupplierInvoiceRow) {
     if (!["uploaded", "reading", "needs_review"].includes(inv.status)) return;
+    // Delete the record first and only drop it from the list once that worked.
+    // `.select()` returns the deleted row, so a delete blocked by permissions
+    // (which Supabase reports as zero rows, not an error) is caught too.
+    const { data, error } = await supabase.from("supplier_invoices").delete().eq("id", inv.id).select("id");
+    if (error) throw new Error("Couldn't delete the invoice: " + error.message);
+    if (!data || data.length === 0) throw new Error("Couldn't delete the invoice. It may have moved on, or you may not have permission. Refresh and try again.");
     setInvoices((prev) => prev.filter((i) => i.id !== inv.id));
-    await supabase.from("supplier_invoices").delete().eq("id", inv.id);
-    await supabase.storage.from("invoices").remove([inv.file_path]);
+    // The record is gone; a leftover file is only a storage cost, so report it without undoing anything.
+    const { error: fileErr } = await supabase.storage.from("invoices").remove([inv.file_path]);
+    if (fileErr) setMessages([`${inv.file_name || "Invoice"} was deleted, but its uploaded file couldn't be removed (${fileErr.message}).`]);
+  }
+
+  // The page loads the newest INVOICE_PAGE_SIZE invoices; older ones load on request.
+  async function loadMore() {
+    setLoadingMore(true);
+    try {
+      const from = invoices.length;
+      const { data, error } = await supabase
+        .from("supplier_invoices")
+        .select("*")
+        .eq("org_id", orgId)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(from, from + INVOICE_PAGE_SIZE - 1);
+      if (error) {
+        setMessages([`Couldn't load more invoices (${error.message}).`]);
+        return;
+      }
+      const rows = (data || []) as SupplierInvoiceRow[];
+      setInvoices((prev) => {
+        const seen = new Set(prev.map((i) => i.id));
+        return [...prev, ...rows.filter((r) => !seen.has(r.id))];
+      });
+      setHasMore(rows.length === INVOICE_PAGE_SIZE);
+    } finally {
+      setLoadingMore(false);
+    }
   }
 
   const OPEN = ["uploaded", "reading", "needs_review", "awaiting_check", "awaiting_approval"];
@@ -242,7 +286,7 @@ export default function InvoicesClient({
                   </td>
                   <td className="mono">{inv.invoice_number || "—"}</td>
                   <td>{inv.invoice_date ? new Date(inv.invoice_date + "T00:00:00").toLocaleDateString() : "—"}</td>
-                  <td className="num mono">{inv.total ? formatMoney(inv.total, currency, 2) : "—"}</td>
+                  <td className="num mono">{typeof inv.total === "number" && Number.isFinite(inv.total) && (inv.total !== 0 || !["uploaded", "reading"].includes(inv.status)) ? formatMoney(inv.total, currency, 2) : "—"}</td>
                   <td style={{ color: INVOICE_STATUS_COLOURS[inv.status], fontWeight: 600 }}>{INVOICE_STATUS_LABELS[inv.status]}</td>
                   <td style={{ whiteSpace: "nowrap" }}>
                     <Link className="btn btn-sm" href={`/dashboard/invoices/${inv.id}`}>
@@ -257,6 +301,14 @@ export default function InvoicesClient({
             </tbody>
           </table>
         </div>
+        {hasMore && (
+          <div style={{ marginTop: 10, display: "flex", alignItems: "center", gap: 10 }}>
+            <button type="button" className="btn btn-sm" disabled={loadingMore} onClick={loadMore}>
+              {loadingMore ? "Loading…" : "Load older invoices"}
+            </button>
+            <span className="hint">Showing the newest {invoices.length}. Filters only cover invoices loaded so far.</span>
+          </div>
+        )}
       </div>
     </div>
   );

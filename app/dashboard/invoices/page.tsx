@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { InvoiceReadAllowance, SupplierInvoiceRow, SupplierRow } from "@/lib/types";
 import InvoicesClient from "./InvoicesClient";
+import { INVOICE_PAGE_SIZE } from "@/lib/invoices";
 
 export default async function InvoicesPage() {
   const supabase = createClient();
@@ -27,7 +28,8 @@ export default async function InvoicesPage() {
       .select("*")
       .eq("org_id", membership.org_id)
       .order("created_at", { ascending: false })
-      .limit(200),
+      .order("id", { ascending: false })
+      .limit(INVOICE_PAGE_SIZE),
     supabase.from("suppliers").select("*").eq("org_id", membership.org_id),
     supabase.rpc("invoice_read_allowance", { p_org_id: membership.org_id }),
   ]);

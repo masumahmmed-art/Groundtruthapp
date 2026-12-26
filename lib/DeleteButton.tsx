@@ -13,6 +13,11 @@ import { createPortal } from "react-dom";
  *
  * Pass `onConfirm` for a normal delete. Leave it out inside a <form> (e.g. a
  * server action) and confirming submits that form instead.
+ *
+ * `onConfirm` may return a promise: the prompt then stays open with a
+ * "Deleting…" button until it settles, and if it rejects, the error is shown
+ * in the prompt (so a failed delete is never reported as done). Throw an
+ * Error with a readable message from onConfirm for that.
  */
 export default function DeleteButton({
   onConfirm,
@@ -21,7 +26,7 @@ export default function DeleteButton({
   title = "Delete",
   disabled,
 }: {
-  onConfirm?: () => void;
+  onConfirm?: () => void | Promise<unknown>;
   /** The question shown in the prompt. Can explain what else happens. */
   message?: React.ReactNode;
   confirmLabel?: string;
@@ -30,6 +35,10 @@ export default function DeleteButton({
   disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const busyRef = useRef(false);
+  busyRef.current = busy;
   const [pos, setPos] = useState<{ top: number; right: number; above: boolean } | null>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
@@ -44,6 +53,7 @@ export default function DeleteButton({
 
   useLayoutEffect(() => {
     if (open) place();
+    else setError(null);
   }, [open]);
 
   useEffect(() => {
@@ -51,11 +61,11 @@ export default function DeleteButton({
     cancelRef.current?.focus();
     const onDown = (e: MouseEvent) => {
       const t = e.target as Node;
-      if (popRef.current?.contains(t) || btnRef.current?.contains(t)) return;
+      if (busyRef.current || popRef.current?.contains(t) || btnRef.current?.contains(t)) return;
       setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && !busyRef.current) {
         setOpen(false);
         btnRef.current?.focus();
       }
@@ -73,10 +83,34 @@ export default function DeleteButton({
     };
   }, [open]);
 
-  function confirm() {
-    setOpen(false);
-    if (onConfirm) onConfirm();
-    else btnRef.current?.form?.requestSubmit();
+  async function confirm() {
+    if (busy) return;
+    if (!onConfirm) {
+      setOpen(false);
+      btnRef.current?.form?.requestSubmit();
+      return;
+    }
+    let result: void | Promise<unknown>;
+    try {
+      result = onConfirm();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't delete. Please try again.");
+      return;
+    }
+    if (!result || typeof (result as Promise<unknown>).then !== "function") {
+      setOpen(false);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await result;
+      setOpen(false);
+    } catch (e) {
+      setError(e instanceof Error && e.message ? e.message : "Couldn't delete. Please try again.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -92,7 +126,7 @@ export default function DeleteButton({
         disabled={disabled}
         onClick={(e) => {
           e.stopPropagation();
-          setOpen((v) => !v);
+          if (!busy) setOpen((v) => !v);
         }}
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -112,12 +146,17 @@ export default function DeleteButton({
             onMouseDown={(e) => e.stopPropagation()}
           >
             <p>{message}</p>
+            {error && (
+              <p role="alert" className="confirm-pop-error">
+                {error}
+              </p>
+            )}
             <div className="confirm-pop-actions">
-              <button ref={cancelRef} type="button" className="btn btn-sm" onClick={() => setOpen(false)}>
+              <button ref={cancelRef} type="button" className="btn btn-sm" disabled={busy} onClick={() => setOpen(false)}>
                 Cancel
               </button>
-              <button type="button" className="btn btn-sm btn-danger-solid" onClick={confirm}>
-                {confirmLabel}
+              <button type="button" className="btn btn-sm btn-danger-solid" disabled={busy} aria-busy={busy || undefined} onClick={confirm}>
+                {busy ? "Deleting…" : error ? "Try again" : confirmLabel}
               </button>
             </div>
           </div>,
