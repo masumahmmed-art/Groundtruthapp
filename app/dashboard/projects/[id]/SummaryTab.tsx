@@ -26,6 +26,7 @@ import {
   clientCostItemTotal,
   clientCostBuildupTotal,
   simulateRiskRange,
+  riskIssues,
   clientEstimate,
   effectiveClientSettings,
   RISK_SIMULATION_ITERATIONS,
@@ -276,7 +277,8 @@ export default function SummaryTab({
         items,
         markups,
         riskRange,
-        effectiveClientSettings(project.client_settings, project.project_date, currency)
+        effectiveClientSettings(project.client_settings, project.project_date, currency),
+        project.project_date
       ),
     [rates, items, markups, riskRange, project.client_settings, project.project_date, currency]
   );
@@ -520,6 +522,19 @@ export default function SummaryTab({
         <div className="card chart-card"><StackBar rows={typeRows} total={typeRows.reduce((s, r) => s + r.value, 0)} /></div>
       </div>
 
+      {riskIssues(risks).length > 0 && (
+        <div className="note no-print" role="alert" style={{ marginBottom: 14 }}>
+          <span>⚠</span>
+          <span>
+            <b>
+              {riskIssues(risks).length === 1 ? "1 risk is" : `${riskIssues(risks).length} risks are`} left out of the risk
+              figures
+            </b>{" "}
+            because of invalid figures (for example a negative impact, or a likely impact outside its Min–Max). Fix them on
+            the Risk tab.
+          </span>
+        </div>
+      )}
       {!isClient && <div className="section">
         <div className="section-head">
           <h3>Risk-adjusted price range</h3>

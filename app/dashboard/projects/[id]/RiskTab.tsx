@@ -2,12 +2,14 @@
 
 import HowItWorks from "@/lib/HowItWorks";
 import DeleteButton from "@/lib/DeleteButton";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { InvestigationLevel, ProjectRow, RiskCategory, RiskItemRow, SiteNature } from "@/lib/types";
 import {
   riskAllowance,
+  riskIssues,
   totalRiskAllowance,
+  validateRisk,
   RISK_CATEGORY_LABELS,
   utilityStrikeProbability,
   INVESTIGATION_LEVEL_RISK,
@@ -233,6 +235,32 @@ export default function RiskTab({
     await supabase.from("risk_items").update(patch).eq("id", id);
   }
 
+  // Reads a number box: "" → null (blank), anything else → the number, or NaN
+  // if it isn't one. Nothing is turned into 0 behind the user's back.
+  const readNum = (v: string): number | null => (v.trim() === "" ? null : Number(v));
+
+  // Saves a risk's probability and impact figures together, but only when
+  // each one is individually storable (a real number, not negative,
+  // probability ≤ 100). Figures that are fine on their own but don't fit
+  // together (e.g. likely outside Min–Max) are saved, and the row shows the
+  // problem and stays out of the totals until it's fixed. Figures that
+  // aren't storable stay on screen with a "not saved" message.
+  const unsaved = (r: RiskItemRow) => {
+    const bad: string[] = [];
+    if (!Number.isFinite(r.probability) || r.probability < 0 || r.probability > 100) bad.push("probability");
+    if (!Number.isFinite(r.impact) || r.impact < 0) bad.push("impact");
+    for (const k of ["impact_min", "impact_max"] as const) {
+      const v = r[k];
+      if (v !== null && v !== undefined && (!Number.isFinite(v) || v < 0)) bad.push(k === "impact_min" ? "Min" : "Max");
+    }
+    return bad;
+  };
+  function persistFigures(id: string) {
+    const r = risks.find((x) => x.id === id);
+    if (!r || unsaved(r).length) return;
+    persist(id, { probability: r.probability, impact: r.impact, impact_min: r.impact_min ?? null, impact_max: r.impact_max ?? null });
+  }
+
   async function removeRisk(id: string) {
     setRisks((prev) => prev.filter((r) => r.id !== id));
     await supabase.from("risk_items").delete().eq("id", id);
@@ -251,6 +279,7 @@ export default function RiskTab({
   }
 
   const total = totalRiskAllowance(risks);
+  const invalidRisks = riskIssues(risks);
   const maxRain = result ? Math.max(...result.monthly.map((m) => m.avgRainfallMm), 1) : 1;
 
   const utilityCount = project.utility_count ?? 0;
@@ -295,6 +324,18 @@ export default function RiskTab({
             spread instead of treating the impact as one fixed number.
           </div>
         </HowItWorks>
+        {invalidRisks.length > 0 && (
+          <div className="note" role="alert" style={{ marginBottom: 10 }}>
+            <span>⚠</span>
+            <span>
+              <b>
+                {invalidRisks.length === 1 ? "1 risk is" : `${invalidRisks.length} risks are`} left out of the risk allowance and
+                price range
+              </b>{" "}
+              until {invalidRisks.length === 1 ? "its figures are" : "their figures are"} fixed. The problem is shown under each one.
+            </span>
+          </div>
+        )}
         <div className="card rate-table-wrap">
           <table>
             <thead>
@@ -314,7 +355,8 @@ export default function RiskTab({
                 <tr><td colSpan={8} className="empty">No risks logged yet — add one, or use the lookups below.</td></tr>
               )}
               {risks.map((r) => (
-                <tr key={r.id}>
+                <Fragment key={r.id}>
+                <tr>
                   <td>
                     <select
                       value={r.category}
@@ -337,42 +379,66 @@ export default function RiskTab({
                     <span className="input-suffix">
                       <input
                         type="number" className="mono" min={0} max={100} step={1}
-                        value={r.probability}
-                        onChange={(e) => updateLocal(r.id, { probability: parseFloat(e.target.value) || 0 })}
-                        onBlur={(e) => persist(r.id, { probability: parseFloat(e.target.value) || 0 })}
+                        value={Number.isFinite(r.probability) ? r.probability : ""}
+                        aria-invalid={unsaved(r).includes("probability") || undefined}
+                        onChange={(e) => updateLocal(r.id, { probability: readNum(e.target.value) ?? NaN })}
+                        onBlur={() => persistFigures(r.id)}
                       />
                       <span aria-hidden="true">%</span>
                     </span>
                   </td>
                   <td className="num">
                     <input
-                      type="number" className="mono" step="any"
-                      value={r.impact}
-                      onChange={(e) => updateLocal(r.id, { impact: parseFloat(e.target.value) || 0 })}
-                      onBlur={(e) => persist(r.id, { impact: parseFloat(e.target.value) || 0 })}
+                      type="number" className="mono" step="any" min={0}
+                      value={Number.isFinite(r.impact) ? r.impact : ""}
+                      aria-invalid={unsaved(r).includes("impact") || undefined}
+                      onChange={(e) => updateLocal(r.id, { impact: readNum(e.target.value) ?? NaN })}
+                      onBlur={() => persistFigures(r.id)}
                     />
                   </td>
                   <td className="num">
                     <input
-                      type="number" className="mono" step="any"
+                      type="number" className="mono" step="any" min={0}
                       placeholder="—"
-                      value={r.impact_min ?? ""}
-                      onChange={(e) => updateLocal(r.id, { impact_min: e.target.value === "" ? null : parseFloat(e.target.value) })}
-                      onBlur={(e) => persist(r.id, { impact_min: e.target.value === "" ? null : parseFloat(e.target.value) || 0 })}
+                      value={r.impact_min === null || r.impact_min === undefined || !Number.isFinite(r.impact_min) ? "" : r.impact_min}
+                      aria-invalid={unsaved(r).includes("Min") || undefined}
+                      onChange={(e) => updateLocal(r.id, { impact_min: readNum(e.target.value) })}
+                      onBlur={() => persistFigures(r.id)}
                     />
                   </td>
                   <td className="num">
                     <input
-                      type="number" className="mono" step="any"
+                      type="number" className="mono" step="any" min={0}
                       placeholder="—"
-                      value={r.impact_max ?? ""}
-                      onChange={(e) => updateLocal(r.id, { impact_max: e.target.value === "" ? null : parseFloat(e.target.value) })}
-                      onBlur={(e) => persist(r.id, { impact_max: e.target.value === "" ? null : parseFloat(e.target.value) || 0 })}
+                      value={r.impact_max === null || r.impact_max === undefined || !Number.isFinite(r.impact_max) ? "" : r.impact_max}
+                      aria-invalid={unsaved(r).includes("Max") || undefined}
+                      onChange={(e) => updateLocal(r.id, { impact_max: readNum(e.target.value) })}
+                      onBlur={() => persistFigures(r.id)}
                     />
                   </td>
-                  <td className="num mono">{formatMoney(riskAllowance(r), currency)}</td>
+                  <td className="num mono">
+                    {(() => {
+                      const a = riskAllowance(r);
+                      return a === null ? <span style={{ color: "var(--danger)" }} title="Excluded from the totals until fixed">—</span> : formatMoney(a, currency);
+                    })()}
+                  </td>
                   <td><DeleteButton title="Delete risk" message={<>Delete the risk <b>{r.description || "with no description"}</b>?</>} onConfirm={() => removeRisk(r.id)} /></td>
                 </tr>
+                {(() => {
+                  const problems = validateRisk(r);
+                  if (!problems.length) return null;
+                  const notSaved = unsaved(r);
+                  return (
+                    <tr className="risk-problem-row">
+                      <td></td>
+                      <td colSpan={7} role="alert" style={{ color: "var(--danger)", fontSize: 12.5, paddingTop: 0 }}>
+                        {problems.join(" ")} Left out of the risk totals until fixed.
+                        {notSaved.length > 0 && <> <b>Not saved</b> ({notSaved.join(", ")}).</>}
+                      </td>
+                    </tr>
+                  );
+                })()}
+                </Fragment>
               ))}
             </tbody>
           </table>

@@ -53,7 +53,8 @@ export default async function DashboardPage() {
               items,
               p.markups as Markups,
               simulateRiskRange(risks),
-              effectiveClientSettings(p.client_settings, p.project_date, currency)
+              effectiveClientSettings(p.client_settings, p.project_date, currency),
+              p.project_date
             ).outturnP90
           : fullBuildup(rates, items, p.markups as Markups, risks).totalProjectCost;
     }

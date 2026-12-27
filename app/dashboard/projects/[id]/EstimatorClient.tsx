@@ -135,7 +135,8 @@ export default function EstimatorClient({
         items,
         project.markups as Markups,
         riskRange,
-        effectiveClientSettings(project.client_settings, project.project_date, currency)
+        effectiveClientSettings(project.client_settings, project.project_date, currency),
+        project.project_date
       ),
     [rates, items, project.markups, riskRange, project.client_settings, project.project_date, currency]
   );
