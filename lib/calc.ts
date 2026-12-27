@@ -46,41 +46,88 @@ function finiteOr(n: unknown, fallback: number): number {
   return typeof n === "number" && Number.isFinite(n) ? n : fallback;
 }
 
-/** A risk's probability as a usable 0–100 figure. */
-function riskProbability(risk: RiskItemRow): number {
-  return Math.min(100, Math.max(0, finiteOr(risk.probability, 0)));
+// ---------------------------------------------------------------------------
+// Risk register validation
+//
+// Every risk in the register is a cost-increasing threat: probability 0–100%
+// and a cost impact of 0 or more. The app does not model cost-saving
+// opportunities (negative impacts) — there is no opportunity type in the
+// register, the user guide doesn't describe one, and no saved risk has ever
+// had a negative impact. A negative figure is therefore treated as an input
+// error, not an opportunity.
+//
+// Invalid risks are NOT clamped or zeroed. They are left out of every total
+// (allowance, simulation, contingency) and validateRisk() says why, so the
+// Risk tab can show the problem against the row and the Summary can say how
+// many risks are excluded.
+// ---------------------------------------------------------------------------
+
+const isNum = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
+
+/**
+ * Problems with one risk, as messages fit to show the user. An empty list
+ * means the risk is valid and counts in the totals.
+ *   - probability must be a number from 0 to 100
+ *   - likely impact must be a number of 0 or more
+ *   - min and max are optional, but must be both blank or both filled
+ *   - min and max must be numbers of 0 or more, with min ≤ likely ≤ max
+ */
+export function validateRisk(risk: RiskItemRow): string[] {
+  const out: string[] = [];
+  const p = risk.probability as unknown;
+  if (!isNum(p)) out.push("Enter a probability from 0 to 100%.");
+  else if (p < 0 || p > 100) out.push("Probability must be between 0 and 100%.");
+
+  const likely = risk.impact as unknown;
+  if (!isNum(likely)) out.push("Enter the likely cost impact.");
+  else if (likely < 0) out.push("Impact can't be negative. Risks here are cost increases; savings aren't modelled.");
+
+  const hasMin = risk.impact_min !== null && risk.impact_min !== undefined;
+  const hasMax = risk.impact_max !== null && risk.impact_max !== undefined;
+  if (hasMin !== hasMax) out.push("Fill in both Min and Max, or leave both blank.");
+  if (hasMin) {
+    const mn = risk.impact_min as unknown;
+    if (!isNum(mn)) out.push("Min must be a number.");
+    else if (mn < 0) out.push("Min can't be negative.");
+  }
+  if (hasMax) {
+    const mx = risk.impact_max as unknown;
+    if (!isNum(mx)) out.push("Max must be a number.");
+    else if (mx < 0) out.push("Max can't be negative.");
+  }
+  if (hasMin && hasMax && isNum(risk.impact_min) && isNum(risk.impact_max) && isNum(likely)) {
+    const mn = risk.impact_min as number;
+    const mx = risk.impact_max as number;
+    if (mn > mx) out.push("Min must not be more than Max.");
+    else if (likely < mn || likely > mx) out.push("The likely impact must be between Min and Max.");
+  }
+  return out;
 }
 
-/** True when a risk has a usable min/max range in addition to its `impact` (likely) figure. */
+/** True when a risk passes validateRisk() and so counts in the totals. */
+export function isValidRisk(risk: RiskItemRow): boolean {
+  return validateRisk(risk).length === 0;
+}
+
+/** Every invalid risk in a register, with its problems. */
+export function riskIssues(risks: RiskItemRow[]): { risk: RiskItemRow; problems: string[] }[] {
+  return risks.map((risk) => ({ risk, problems: validateRisk(risk) })).filter((x) => x.problems.length > 0);
+}
+
+/** True when a (valid) risk has a min/max range wider than a single point. */
 function hasImpactRange(risk: RiskItemRow): boolean {
-  return (
-    typeof risk.impact_min === "number" &&
-    typeof risk.impact_max === "number" &&
-    Number.isFinite(risk.impact_min) &&
-    Number.isFinite(risk.impact_max) &&
-    (risk.impact_max as number) > (risk.impact_min as number)
-  );
+  return isNum(risk.impact_min) && isNum(risk.impact_max) && (risk.impact_max as number) > (risk.impact_min as number);
 }
 
-/** The impact figure, with a blank or invalid value treated as 0 rather than poisoning every total with NaN. */
+/** The likely (or single fixed) impact of a valid risk. */
 function fixedImpact(risk: RiskItemRow): number {
-  return finiteOr(risk.impact, 0);
-}
-
-/** The "likely" value clamped inside [min, max], for risks that have a range set. */
-function likelyImpact(risk: RiskItemRow): number {
-  if (!hasImpactRange(risk)) return fixedImpact(risk);
-  const min = risk.impact_min as number;
-  const max = risk.impact_max as number;
-  return Math.min(Math.max(fixedImpact(risk), min), max);
+  return risk.impact;
 }
 
 /** Mean of a triangular(min, likely, max) distribution — used for the deterministic expected value. */
 function meanImpact(risk: RiskItemRow): number {
   if (!hasImpactRange(risk)) return fixedImpact(risk);
-  const min = risk.impact_min as number;
-  const max = risk.impact_max as number;
-  return (min + likelyImpact(risk) + max) / 3;
+  return ((risk.impact_min as number) + risk.impact + (risk.impact_max as number)) / 3;
 }
 
 /**
@@ -112,15 +159,22 @@ function sampleTriangular(min: number, likely: number, max: number, rand: () => 
 /** One simulated cost impact for a risk, if it occurs — a random draw from its range, or its fixed impact figure if no range is set. */
 function sampleImpact(risk: RiskItemRow, rand: () => number = Math.random): number {
   if (!hasImpactRange(risk)) return fixedImpact(risk);
-  return sampleTriangular(risk.impact_min as number, likelyImpact(risk), risk.impact_max as number, rand);
+  return sampleTriangular(risk.impact_min as number, risk.impact, risk.impact_max as number, rand);
 }
 
-export function riskAllowance(risk: RiskItemRow): number {
-  return (riskProbability(risk) / 100) * meanImpact(risk);
+/**
+ * Expected cost of one risk: probability × mean impact (the triangular mean
+ * when a range is set). Returns null for an invalid risk (see validateRisk)
+ * — it has no allowance until it's fixed, and is left out of the totals.
+ */
+export function riskAllowance(risk: RiskItemRow): number | null {
+  if (!isValidRisk(risk)) return null;
+  return (risk.probability / 100) * meanImpact(risk);
 }
 
+/** Sum of riskAllowance() over the valid risks. Invalid risks are excluded (list them with riskIssues()). */
 export function totalRiskAllowance(risks: RiskItemRow[]): number {
-  return risks.reduce((sum, r) => sum + riskAllowance(r), 0);
+  return risks.reduce((sum, r) => sum + (riskAllowance(r) ?? 0), 0);
 }
 
 export function rateById(rates: RateItemRow[], id: string): RateItemRow | undefined {
@@ -335,45 +389,69 @@ export const RISK_SIMULATION_ITERATIONS = 8000;
  *
  * What the four figures are:
  *   low / p50 / high — the 10th, 50th and 90th percentiles of the simulated
- *     totals (nearest-rank on the sorted results). P50 is the median, so
- *     half the simulated projects came in at or below it.
+ *     totals. Convention (unchanged since the simulation was introduced):
+ *     sort the N totals ascending and take the value at zero-based index
+ *     round(p × (N − 1)) — no interpolation. For N = 8,000: P10 = index 800,
+ *     P50 = index 4,000, P90 = index 7,199. P50 is the median.
  *   expected — the deterministic mean (sum of probability × mean impact),
  *     NOT a simulated figure. With a few large, unlikely risks the mean
  *     can sit well above P50; that is expected, not an error.
  *
+ * Each risk occurs independently with its own probability; when it occurs
+ * its cost is its fixed impact, or a triangular(min, likely, max) draw.
+ * Random numbers come from a fixed seed, so results are repeatable.
+ *
  * `iterations` must be a whole number of at least 1 (a RangeError
- * otherwise). Probabilities are clamped to 0–100 and a blank or invalid
- * impact counts as 0, so one bad row can't turn every figure into NaN.
+ * otherwise). Invalid risks (see validateRisk) are left out, exactly as in
+ * totalRiskAllowance(), so the simulation and the expected value always
+ * cover the same risks.
  */
 export function simulateRiskRange(risks: RiskItemRow[], iterations: number = RISK_SIMULATION_ITERATIONS): RiskRange {
+  const totals = simulateRiskTotals(risks, iterations);
+  const expected = totalRiskAllowance(risks.filter(isValidRisk));
+  if (!risks.some(isValidRisk)) return { low: 0, p50: 0, expected: 0, high: 0 };
+  return {
+    low: percentileOfSorted(totals, 0.1),
+    p50: percentileOfSorted(totals, 0.5),
+    expected,
+    high: percentileOfSorted(totals, 0.9),
+  };
+}
+
+/**
+ * The percentile convention used by simulateRiskRange: the value at
+ * zero-based index round(p × (N − 1)) of the ascending-sorted values, no
+ * interpolation. `sorted` must already be sorted ascending.
+ */
+export function percentileOfSorted(sorted: number[], p: number): number {
+  if (!sorted.length) return 0;
+  const idx = Math.min(sorted.length - 1, Math.max(0, Math.round(p * (sorted.length - 1))));
+  return sorted[idx];
+}
+
+/**
+ * The raw simulated risk totals behind simulateRiskRange, sorted ascending
+ * — one per iteration, same seed, same rules. Exposed so the simulation can
+ * be checked statistically (mean, spread, percentiles) in tests.
+ */
+export function simulateRiskTotals(risks: RiskItemRow[], iterations: number = RISK_SIMULATION_ITERATIONS): number[] {
   if (!Number.isInteger(iterations) || iterations < 1) {
     throw new RangeError(`simulateRiskRange: iterations must be a whole number of at least 1 (got ${iterations})`);
   }
-  const expected = totalRiskAllowance(risks);
-  if (!risks.length) return { low: 0, p50: 0, expected: 0, high: 0 };
+  const valid = risks.filter(isValidRisk);
+  if (!valid.length) return new Array(iterations).fill(0);
 
   const rand = seededRandom(20240611);
   const totals: number[] = new Array(iterations);
   for (let i = 0; i < iterations; i++) {
     let sum = 0;
-    for (const r of risks) {
-      if (rand() * 100 < riskProbability(r)) sum += sampleImpact(r, rand);
+    for (const r of valid) {
+      if (rand() * 100 < r.probability) sum += sampleImpact(r, rand);
     }
     totals[i] = sum;
   }
   totals.sort((a, b) => a - b);
-
-  const percentile = (p: number) => {
-    const idx = Math.min(totals.length - 1, Math.max(0, Math.round(p * (totals.length - 1))));
-    return totals[idx];
-  };
-
-  return {
-    low: percentile(0.1),
-    p50: percentile(0.5),
-    expected,
-    high: percentile(0.9),
-  };
+  return totals;
 }
 
 // ---------------------------------------------------------------------------
@@ -436,11 +514,10 @@ function labelYear(label: string | null | undefined): number | null {
 }
 
 /**
- * How many years after the first cash-flow row each row falls. Taken from
- * the year in each row's label, so a skipped year ("2027–28", then
- * "2029–30") is timed correctly. If any label has no year, or the years
- * don't strictly increase, the rows are taken as consecutive years in the
- * order listed (the original behaviour).
+ * LEGACY timing, kept only as the fallback when a cash-flow label can't be
+ * read as a year (see analyseEscalation): how many years after the first
+ * row each row falls, by the year in its label, or by listed order if any
+ * label has no year or the years don't strictly increase.
  */
 export function cashflowYearOffsets(rows: CashflowYear[]): number[] {
   const years = rows.map((r) => labelYear(r.label));
@@ -452,32 +529,259 @@ export function cashflowYearOffsets(rows: CashflowYear[]): number[] {
   return years.map((y) => (y as number) - (years[0] as number));
 }
 
-/**
- * Per-row escalation factors for a yearly cash flow: each year's spend is
- * escalated from the estimate date to the middle of that year,
- * (1 + rate)^(offset + 0.5), where offset is the row's year count after
- * the first row (see cashflowYearOffsets). The first row is assumed to be
- * the year the estimate is dated in.
- */
-export function escalationYearFactors(settings: ClientSettings | null | undefined): number[] {
-  const rate = finiteOr(settings?.escalationRatePct, 0) / 100;
-  const rows = settings?.cashflow || [];
-  const offsets = cashflowYearOffsets(rows);
-  return rows.map((_, i) => (rate ? Math.pow(1 + rate, offsets[i] + 0.5) : 1));
+export type CashflowPeriodKind = "financial_year" | "calendar_year";
+
+/** The dates a cash-flow row covers, as read from its label. */
+export interface CashflowPeriod {
+  kind: CashflowPeriodKind;
+  /** First day of the period. */
+  start: Date;
+  /** Last day of the period. */
+  end: Date;
 }
 
 /**
- * Escalation factor for a whole yearly cash flow: each year's factor (see
- * escalationYearFactors) weighted by that year's share of spend.
+ * Reads a cash-flow row label as a period. Accepted forms, and only these
+ * (anything else returns null rather than being guessed at):
+ *   "2027–28", "2027-28", "2027/28", "2027–2028"  Australian financial year, 1 Jul 2027 – 30 Jun 2028
+ *   "FY2028", "FY28", "FY 2028"                   Australian financial year ENDING 30 Jun 2028
+ *   "2027"                                        calendar year, 1 Jan – 31 Dec 2027
  */
-export function escalationFactor(settings: ClientSettings | null | undefined): number {
-  const rate = finiteOr(settings?.escalationRatePct, 0) / 100;
-  const rows = settings?.cashflow || [];
-  const factors = escalationYearFactors(settings);
-  const share = (r: CashflowYear) => Math.max(0, finiteOr(r.share, 0));
-  const total = rows.reduce((s, r) => s + share(r), 0);
-  if (!rate || !total) return 1;
-  return rows.reduce((sum, r, i) => sum + (share(r) / total) * factors[i], 0);
+export function parseCashflowLabel(label: string | null | undefined): CashflowPeriod | null {
+  const s = (label || "").trim();
+  const ok = (y: number) => y >= 1900 && y <= 2199;
+  let m = /^(\d{4})\s*[–—\-/]\s*(\d{2}|\d{4})$/.exec(s);
+  if (m) {
+    const y1 = Number(m[1]);
+    const y2 = m[2].length === 2 ? Math.floor(y1 / 100) * 100 + Number(m[2]) + (Number(m[2]) < y1 % 100 ? 100 : 0) : Number(m[2]);
+    if (!ok(y1) || y2 !== y1 + 1) return null;
+    return { kind: "financial_year", start: new Date(y1, 6, 1), end: new Date(y2, 5, 30) };
+  }
+  m = /^FY\s*(\d{4}|\d{2})$/i.exec(s);
+  if (m) {
+    const yEnd = m[1].length === 2 ? 2000 + Number(m[1]) : Number(m[1]);
+    if (!ok(yEnd)) return null;
+    return { kind: "financial_year", start: new Date(yEnd - 1, 6, 1), end: new Date(yEnd, 5, 30) };
+  }
+  m = /^(\d{4})$/.exec(s);
+  if (m && ok(Number(m[1]))) {
+    const y = Number(m[1]);
+    return { kind: "calendar_year", start: new Date(y, 0, 1), end: new Date(y, 11, 31) };
+  }
+  return null;
+}
+
+/** Whole calendar days from a to b (b − a), unaffected by daylight saving. */
+function daysBetween(a: Date, b: Date): number {
+  return Math.round(
+    (Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / 86400000
+  );
+}
+
+/** Average days in a year (Gregorian), used to turn days into years of escalation. */
+const DAYS_PER_YEAR = 365.2425;
+
+export interface EscalationRow {
+  label: string;
+  /** The share as entered (%). */
+  share: number;
+  /** Fraction of total spend this row carries after any scaling (0–1). Negative or invalid shares count as 0. */
+  weight: number;
+  /** The period read from the label, or null if the label couldn't be read. */
+  period: CashflowPeriod | null;
+  /**
+   * Midpoint of the spend in this row: the middle of the period, or of the
+   * part of it after the estimate date when the estimate date falls inside it.
+   * Null when timed by row order (label not readable).
+   */
+  midpoint: Date | null;
+  /** Years of escalation applied: estimate date → midpoint. */
+  years: number;
+  /** (1 + rate) ^ years */
+  factor: number;
+}
+
+export interface EscalationIssue {
+  level: "error" | "warning";
+  /** Index of the cash-flow row it relates to, if any. */
+  row?: number;
+  message: string;
+}
+
+export interface EscalationAnalysis {
+  /** Spend-weighted escalation factor for the whole cash flow. */
+  factor: number;
+  /** "dates": every row timed from its label's dates. "row_order": at least one label couldn't be read, so rows are timed by listed order (approximate — reported in issues). */
+  method: "dates" | "row_order";
+  /** The date escalation is measured from (the estimate date), or null if none could be found. */
+  baseline: Date | null;
+  rows: EscalationRow[];
+  issues: EscalationIssue[];
+}
+
+/**
+ * Escalation of a client estimate's yearly cash flow, measured from the
+ * estimate date (ProjectRow.project_date).
+ *
+ * Each row's spend is escalated from the estimate date to the midpoint of
+ * that row's spend: factor = (1 + rate)^(years), years = days ÷ 365.2425.
+ * The midpoint is the middle of the period the label names (Australian
+ * financial year July–June, or calendar year), or — when the estimate date
+ * falls inside the period — the middle of the part still to come. Gaps
+ * between years and zero-share years are handled naturally because every
+ * row is placed by its own dates, not its position in the list.
+ *
+ * Nothing invalid is silently reinterpreted. Every problem is returned in
+ * `issues` for the screen to show:
+ *   error   — a label that isn't a recognisable year (that cash flow is
+ *             then timed by row order from the estimate date, the original
+ *             method, and labelled approximate); a period wholly before
+ *             the estimate date (no escalation applied to it); an invalid
+ *             escalation rate (treated as 0); no estimate date.
+ *   warning — rows out of date order or overlapping; shares that don't add
+ *             to 100% (scaled pro rata); negative or blank shares (counted
+ *             as 0).
+ */
+export function analyseEscalation(
+  settings: ClientSettings | null | undefined,
+  projectDate: string | null | undefined
+): EscalationAnalysis {
+  const issues: EscalationIssue[] = [];
+  const cashflow = settings?.cashflow || [];
+
+  // Rate
+  let ratePct = settings?.escalationRatePct ?? 0;
+  if (typeof ratePct !== "number" || !Number.isFinite(ratePct) || ratePct <= -100) {
+    issues.push({ level: "error", message: "The escalation rate isn't a valid percentage, so no escalation has been applied." });
+    ratePct = 0;
+  }
+  const rate = ratePct / 100;
+
+  // Shares
+  const shares = cashflow.map((r, i) => {
+    const v = r.share;
+    if (typeof v !== "number" || !Number.isFinite(v)) {
+      issues.push({ level: "warning", row: i, message: `${r.label || `Row ${i + 1}`}: share is blank, so it counts as 0%.` });
+      return 0;
+    }
+    if (v < 0) {
+      issues.push({ level: "warning", row: i, message: `${r.label || `Row ${i + 1}`}: a share can't be negative, so it counts as 0%.` });
+      return 0;
+    }
+    return v;
+  });
+  const shareTotal = shares.reduce((a, b) => a + b, 0);
+  if (cashflow.length && shareTotal <= 0) {
+    issues.push({ level: "error", message: "No year has a share of spend, so no escalation has been applied." });
+  } else if (cashflow.length && Math.abs(shareTotal - 100) > 0.01) {
+    issues.push({
+      level: "warning",
+      message: `Shares add up to ${Math.round(shareTotal * 100) / 100}%, not 100%. They've been scaled pro rata.`,
+    });
+  }
+  const weights = shares.map((v) => (shareTotal > 0 ? v / shareTotal : 0));
+
+  // Periods
+  const periods = cashflow.map((r) => parseCashflowLabel(r.label));
+  periods.forEach((p, i) => {
+    if (!p)
+      issues.push({
+        level: "error",
+        row: i,
+        message: `"${cashflow[i].label || ""}" isn't a year the app can read. Use 2027–28 for a financial year or 2027 for a calendar year.`,
+      });
+  });
+  for (let i = 1; i < periods.length; i++) {
+    const a = periods[i - 1];
+    const b = periods[i];
+    if (a && b && b.start <= a.end) {
+      issues.push({
+        level: "warning",
+        row: i,
+        message: `${cashflow[i].label} ${b.start < a.start ? "comes before" : "overlaps"} ${cashflow[i - 1].label}. Check the years are in order.`,
+      });
+    }
+  }
+
+  // Baseline: the estimate date. Without one, the start of the first readable period.
+  let baseline = parseLocalDate(projectDate);
+  if (!baseline) {
+    const first = periods.find((p) => p) || null;
+    baseline = first ? first.start : null;
+    issues.push({
+      level: "error",
+      message: first
+        ? `The project has no valid estimate date, so escalation is measured from the start of ${cashflow[periods.indexOf(first)].label}.`
+        : "The project has no valid estimate date, so escalation can't be timed.",
+    });
+  }
+
+  const allReadable = periods.length > 0 && periods.every((p) => p);
+  const rows: EscalationRow[] = cashflow.map((r, i) => ({
+    label: r.label,
+    share: r.share,
+    weight: weights[i],
+    period: periods[i],
+    midpoint: null,
+    years: 0,
+    factor: 1,
+  }));
+
+  if (allReadable && baseline) {
+    rows.forEach((row, i) => {
+      const p = row.period as CashflowPeriod;
+      if (p.end < baseline!) {
+        if (weights[i] > 0)
+          issues.push({
+            level: "error",
+            row: i,
+            message: `${row.label} ends before the estimate date (${formatDay(baseline!)}). Spend in it isn't escalated.`,
+          });
+        row.midpoint = null;
+        row.years = 0;
+        row.factor = 1;
+        return;
+      }
+      const from = p.start > baseline! ? p.start : baseline!;
+      // Midpoint of [from, end] inclusive of both days.
+      const spanDays = daysBetween(from, p.end) + 1;
+      const mid = new Date(from.getFullYear(), from.getMonth(), from.getDate());
+      mid.setDate(mid.getDate() + Math.floor(spanDays / 2));
+      const years = (daysBetween(baseline!, from) + spanDays / 2) / DAYS_PER_YEAR;
+      row.midpoint = mid;
+      row.years = years;
+      row.factor = rate ? Math.pow(1 + rate, years) : 1;
+    });
+  } else {
+    // Fallback: a label can't be read. Time rows by listed order, first row
+    // starting at the estimate date (the original method), and say so above.
+    const offsets = rows.map((_, i) => i);
+    rows.forEach((row, i) => {
+      row.years = offsets[i] + 0.5;
+      row.factor = rate ? Math.pow(1 + rate, row.years) : 1;
+    });
+  }
+
+  const factor = shareTotal > 0 ? rows.reduce((sum, row) => sum + row.weight * row.factor, 0) : 1;
+  return { factor, method: allReadable && baseline ? "dates" : "row_order", baseline, rows, issues };
+}
+
+function formatDay(d: Date): string {
+  return new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "short", year: "numeric" }).format(d);
+}
+
+/**
+ * Per-row escalation factors (see analyseEscalation). Pass the project's
+ * estimate date; without it, escalation is measured from the start of the
+ * first cash-flow period.
+ */
+export function escalationYearFactors(settings: ClientSettings | null | undefined, projectDate?: string | null): number[] {
+  return analyseEscalation(settings, projectDate).rows.map((r) => r.factor);
+}
+
+/** Spend-weighted escalation factor for the whole cash flow (see analyseEscalation). */
+export function escalationFactor(settings: ClientSettings | null | undefined, projectDate?: string | null): number {
+  return analyseEscalation(settings, projectDate).factor;
 }
 
 export interface ClientEstimate {
@@ -493,6 +797,8 @@ export interface ClientEstimate {
   currentP50: number;
   currentP90: number;
   escalationFactor: number;
+  /** How the escalation factor was worked out, row by row, with any problems found in the cash flow. */
+  escalation: EscalationAnalysis;
   outturnP50: number;
   outturnP90: number;
 }
@@ -502,7 +808,9 @@ export function clientEstimate(
   items: LineItemRow[],
   markups: Markups,
   range: Pick<RiskRange, "p50" | "high">,
-  settings: ClientSettings | null | undefined
+  settings: ClientSettings | null | undefined,
+  /** The project's estimate date (ProjectRow.project_date) — escalation is measured from it. */
+  projectDate?: string | null
 ): ClientEstimate {
   const b = fullBuildup(rates, items, { ...markups, contingency: 0, gst: 0 }, [], 0);
   const construction = b.s3;
@@ -512,7 +820,8 @@ export function clientEstimate(
   const contP90 = Math.max(range.high, range.p50);
   const currentP50 = base + contP50;
   const currentP90 = base + contP90;
-  const f = escalationFactor(settings);
+  const escalation = analyseEscalation(settings, projectDate);
+  const f = escalation.factor;
   return {
     direct: b.direct,
     prelim: b.prelim,
@@ -526,6 +835,7 @@ export function clientEstimate(
     currentP50,
     currentP90,
     escalationFactor: f,
+    escalation,
     outturnP50: currentP50 * f,
     outturnP90: currentP90 * f,
   };

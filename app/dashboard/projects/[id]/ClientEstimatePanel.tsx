@@ -7,7 +7,6 @@ import {
   ESTIMATE_STAGES,
   RISK_SIMULATION_ITERATIONS,
   effectiveClientSettings,
-  escalationYearFactors,
   type ClientEstimate,
 } from "@/lib/calc";
 import { formatMoney } from "@/lib/units";
@@ -68,13 +67,16 @@ export default function ClientEstimatePanel({
     updateSettings({ ...settings, tenders: rows }, persist);
   }
 
-  // Per-year escalation — the same factors escalationFactor() in lib/calc.ts weights together.
-  const factors = escalationYearFactors(settings);
+  // Per-year escalation, from the same analysis clientEstimate() used for the totals.
+  const esc = est.escalation;
   const yearRows = cashflow.map((r, i) => {
-    const f = factors[i] ?? 1;
-    const share = shareTotal > 0 ? Math.max(0, r.share || 0) / shareTotal : 0;
-    return { ...r, factor: f, p50: est.currentP50 * share * f, p90: est.currentP90 * share * f };
+    const row = esc.rows[i];
+    const f = row?.factor ?? 1;
+    const w = row?.weight ?? 0;
+    return { ...r, factor: f, years: row?.years ?? 0, p50: est.currentP50 * w * f, p90: est.currentP90 * w * f };
   });
+  const rowIssues = (i: number) => esc.issues.filter((x) => x.row === i);
+  const generalIssues = esc.issues.filter((x) => x.row === undefined && !/^Shares add up/.test(x.message));
 
   const lowest = tenders.filter((t) => t.price > 0).reduce<TenderEntry | null>((m, t) => (!m || t.price < m.price ? t : m), null);
 
@@ -96,8 +98,9 @@ export default function ClientEstimatePanel({
       [`Escalation (${rate}% a year)`, r2(est.outturnP50 - est.currentP50), r2(est.outturnP90 - est.currentP90)],
       ["Outturn cost", r2(est.outturnP50), r2(est.outturnP90)],
       [],
-      ["Cash flow (outturn)", "Share", "Escalation factor", "P50", "P90"],
-      ...yearRows.map((y) => [y.label, `${y.share}%`, Math.round(y.factor * 10000) / 10000, r2(y.p50), r2(y.p90)]),
+      [`Cash flow (outturn), escalated from ${project.project_date || "the start of the first year"}`, "Share", "Years from estimate date", "Escalation factor", "P50", "P90"],
+      ...yearRows.map((y) => [y.label, `${y.share}%`, Math.round(y.years * 100) / 100, Math.round(y.factor * 10000) / 10000, r2(y.p50), r2(y.p90)]),
+      ...esc.issues.map((x) => [`${x.level === "error" ? "Error" : "Check"}: ${x.message}`]),
     ];
     if (tenders.length) {
       rows.push([], ["Tender comparison", "Price (ex tax)", "vs pre-tender estimate", "%"]);
@@ -243,7 +246,9 @@ export default function ClientEstimatePanel({
       <div className="section">
         <div className="section-head">
           <h3>Cash flow &amp; escalation</h3>
-          <span className="hint">Each year&apos;s spend is escalated from the estimate date to the middle of that year</span>
+          <span className="hint">
+            Each year&apos;s spend is escalated from the estimate date ({project.project_date || "not set"}) to the middle of that year&apos;s spend
+          </span>
         </div>
         <div className="card" style={{ padding: "16px 22px" }}>
           <div className="field" style={{ maxWidth: 260, marginBottom: 12 }}>
@@ -269,6 +274,7 @@ export default function ClientEstimatePanel({
                 <tr>
                   <th className="label-cell">{currency === "AUD" || currency === "NZD" ? "Financial year" : "Year"}</th>
                   <th className="num">Share of spend</th>
+                  <th className="num" title="Years from the estimate date to the middle of this year's spend">Years</th>
                   <th className="num">Escalation factor</th>
                   <th className="num">P50 outturn</th>
                   <th className="num">P90 outturn</th>
@@ -282,10 +288,16 @@ export default function ClientEstimatePanel({
                       <input
                         type="text"
                         value={y.label}
-                        style={{ width: 110 }}
+                        style={{ width: 110, ...(rowIssues(i).some((x) => x.level === "error") ? { borderColor: "var(--danger)" } : {}) }}
+                        aria-invalid={rowIssues(i).some((x) => x.level === "error") || undefined}
                         onChange={(e) => setCashflow(cashflow.map((r, j) => (j === i ? { ...r, label: e.target.value } : r)))}
                         onBlur={persistSettings}
                       />
+                      {rowIssues(i).map((x, k) => (
+                        <div key={k} className="hint" style={{ color: x.level === "error" ? "var(--danger)" : "var(--warning)", maxWidth: 260, whiteSpace: "normal" }}>
+                          {x.message}
+                        </div>
+                      ))}
                     </td>
                     <td className="num">
                       <span className="input-suffix">
@@ -302,6 +314,7 @@ export default function ClientEstimatePanel({
                         <span aria-hidden="true">%</span>
                       </span>
                     </td>
+                    <td className="num mono">{esc.method === "dates" ? y.years.toFixed(2) : "≈" + y.years.toFixed(1)}</td>
                     <td className="num mono">{y.factor.toFixed(3)}</td>
                     <td className="num mono">{money(y.p50)}</td>
                     <td className="num mono">{money(y.p90)}</td>
@@ -332,6 +345,23 @@ export default function ClientEstimatePanel({
                 Shares add up to {Math.round(shareTotal * 10) / 10}% — they&apos;re scaled to 100%, but check they&apos;re right.
               </span>
             )}
+          </div>
+          {(generalIssues.length > 0 || esc.method === "row_order") && (
+            <div className="note" role="alert" style={{ marginTop: 12 }}>
+              <span>⚠</span>
+              <span>
+                {esc.method === "row_order" && (
+                  <>
+                    <b>Escalation is approximate.</b> At least one year label couldn&apos;t be read, so years are timed by their
+                    order in the list, starting from the estimate date.{" "}
+                  </>
+                )}
+                {generalIssues.map((x) => x.message).join(" ")}
+              </span>
+            </div>
+          )}
+          <div className="hint" style={{ marginTop: 8 }}>
+            Write years as 2027–28 (Australian financial year, July–June) or 2027 (calendar year). Years can be skipped.
           </div>
         </div>
       </div>

@@ -94,14 +94,12 @@ test("CAL-02 S-01: zero or invalid iteration counts are rejected", () => {
   assert.throws(() => simulateRiskRange([risk()], NaN), RangeError);
   assert.doesNotThrow(() => simulateRiskRange([risk()], 1));
 });
-test("CAL-02: probability is clamped to 0–100 and bad impacts count as 0", () => {
-  const certain = simulateRiskRange([risk({ probability: 150, impact: 1000 })], 500);
-  assert.deepEqual(certain, { low: 1000, p50: 1000, expected: 1000, high: 1000 });
-  const never = simulateRiskRange([risk({ probability: -10, impact: 1000 })], 500);
-  assert.deepEqual(never, { low: 0, p50: 0, expected: 0, high: 0 });
-  const bad = simulateRiskRange([risk({ probability: 50, impact: NaN })], 500);
-  assert.ok(Object.values(bad).every(Number.isFinite));
-  assert.equal(riskAllowance(risk({ probability: 50, impact: NaN })), 0);
+test("CAL-02 (revised in round 2): invalid probability or impact excludes the risk instead of clamping it", () => {
+  // Round 2 §2: out-of-range or non-finite inputs are rejected and reported, not clamped or zeroed.
+  for (const bad of [risk({ probability: 150 }), risk({ probability: -10 }), risk({ impact: NaN })]) {
+    assert.deepEqual(simulateRiskRange([bad], 500), { low: 0, p50: 0, expected: 0, high: 0 });
+    assert.equal(riskAllowance(bad), null);
+  }
 });
 test("CAL-02/07: results are repeatable and ordered P10 ≤ P50 ≤ P90", () => {
   const reg = [
@@ -135,22 +133,25 @@ test("CAL-03: a deleted rate is costed at 0 and reported", () => {
 });
 
 // ---- CAL-01: escalation timed by actual year ---------------------------------
-test("CAL-01: consecutive years give the same answer as before", () => {
+// Round 2 measures escalation from the estimate date by actual days (see tests/escalation.test.ts).
+// These CAL-01 checks use an estimate date at the start of the first year, where the result must
+// match the original year-count formula to within day-count rounding (years = days ÷ 365.2425).
+test("CAL-01: consecutive years match the original formula when the estimate starts the first year", () => {
   const s = { escalationRatePct: 3, cashflow: [{ label: "2026–27", share: 30 }, { label: "2027–28", share: 50 }, { label: "2028–29", share: 20 }] };
   const old = 0.3 * 1.03 ** 0.5 + 0.5 * 1.03 ** 1.5 + 0.2 * 1.03 ** 2.5;
-  near(escalationFactor(s), old);
+  near(escalationFactor(s, "2026-07-01"), old, 1e-4);
 });
 test("CAL-01: a skipped year is escalated for the right number of years", () => {
   const s = { escalationRatePct: 3, cashflow: [{ label: "2027–28", share: 50 }, { label: "2029–30", share: 50 }] };
   assert.deepEqual(cashflowYearOffsets(s.cashflow), [0, 2]);
-  near(escalationFactor(s), 0.5 * 1.03 ** 0.5 + 0.5 * 1.03 ** 2.5);
+  near(escalationFactor(s, "2027-07-01"), 0.5 * 1.03 ** 0.5 + 0.5 * 1.03 ** 2.5, 1e-4);
 });
 test("CAL-01: a zero-share year still keeps the later years in place", () => {
   const s = { escalationRatePct: 5, cashflow: [{ label: "2027", share: 40 }, { label: "2028", share: 0 }, { label: "2029", share: 60 }] };
-  near(escalationFactor(s), 0.4 * 1.05 ** 0.5 + 0.6 * 1.05 ** 2.5);
-  assert.equal(escalationYearFactors(s).length, 3);
+  near(escalationFactor(s, "2027-01-01"), 0.4 * 1.05 ** 0.5 + 0.6 * 1.05 ** 2.5, 1e-4);
+  assert.equal(escalationYearFactors(s, "2027-01-01").length, 3);
 });
-test("CAL-01: labels without years fall back to listed order", () => {
+test("CAL-01: labels without years fall back to listed order (legacy offsets helper)", () => {
   assert.deepEqual(cashflowYearOffsets([{ label: "Year 1", share: 1 }, { label: "Year 2", share: 1 }]), [0, 1]);
   assert.deepEqual(cashflowYearOffsets([{ label: "2029", share: 1 }, { label: "2027", share: 1 }]), [0, 1]);
   assert.equal(escalationFactor({ escalationRatePct: 0, cashflow: [{ label: "2027", share: 100 }] }), 1);
