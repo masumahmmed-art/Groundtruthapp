@@ -1,5 +1,6 @@
 import Link from "next/link";
 import HpMenu from "./HpMenu";
+import { NavAccountButtons, NavAccountMenuLink } from "./NavAccount";
 
 // The one header for every public page (home, pricing, about, the feature
 // pages, privacy, terms). Same menu everywhere, so a visitor can always jump
@@ -53,15 +54,10 @@ export default function MarketingNav({
           {items.map(link)}
         </nav>
         <nav className="hp-nav-actions" aria-label="Account">
-          <Link href="/login" className="hp-nav-login">
-            Log in
-          </Link>
-          <Link href={tryHref} className="btn btn-primary btn-sm">
-            Try free
-          </Link>
+          <NavAccountButtons tryHref={tryHref} />
           <HpMenu>
             {items.map(link)}
-            <Link href="/login">Log in</Link>
+            <NavAccountMenuLink />
           </HpMenu>
         </nav>
       </div>

@@ -2,8 +2,6 @@ import MarketingNav from "@/lib/MarketingNav";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
 import { SiteFooterLinks } from "@/lib/SitePageShell";
 import { getRegion } from "@/lib/region";
 
@@ -107,19 +105,13 @@ const structuredData = {
   },
 };
 
-// Logged-in users skip the marketing page and go straight to work.
-// Everyone else sees an explainer before being asked to sign up.
-export default async function RootPage({ searchParams }: { searchParams: { region?: string } }) {
+// Open to everyone, signed in or not. Logging in still lands on /dashboard;
+// signed-in visitors get a "My projects" button in the header (lib/NavAccount).
+export default function RootPage({ searchParams }: { searchParams: { region?: string } }) {
   const us = getRegion(searchParams.region) === "us";
   const w = (au: string, usText: string) => (us ? usText : au);
   const faqs = getFaqs(us);
   const tryHref = us ? "/try?region=us" : "/try";
-  const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (user) redirect("/dashboard");
 
   const I = {
     build: <path d="M4 20h16M6 20V10l6-5 6 5v10M10 20v-5h4v5" />,
