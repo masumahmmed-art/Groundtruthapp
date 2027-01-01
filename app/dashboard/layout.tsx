@@ -33,12 +33,17 @@ export default async function DashboardLayout({ children }: { children: React.Re
     <div id="app" data-clarity-mask="True">
       <nav className="rail">
         <div className="rail-brand">
-          <div className="mark">GT</div>
-          <h1>Ground Truth</h1>
+          <Link href="/" className="rail-home" title="Go to the home page">
+            <div className="mark">GT</div>
+            <h1>Ground Truth</h1>
+          </Link>
           <div className="tagline">{orgName}</div>
         </div>
         <RailNav />
         <div className="rail-totals">
+          <Link href="/" className="rail-home-link">
+            ← Home page
+          </Link>
           <div className="label">Signed in as</div>
           <div className="sub" style={{ marginTop: 6, wordBreak: "break-all", color: "var(--rail-text)" }}>
             {isGuest ? "Guest (not saved yet)" : user.email}
