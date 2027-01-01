@@ -106,7 +106,7 @@ const structuredData = {
 };
 
 // Open to everyone, signed in or not. Logging in still lands on /dashboard;
-// signed-in visitors get a "My projects" button in the header (lib/NavAccount).
+// signed-in visitors get a "Projects" button in the header (lib/NavAccount).
 export default function RootPage({ searchParams }: { searchParams: { region?: string } }) {
   const us = getRegion(searchParams.region) === "us";
   const w = (au: string, usText: string) => (us ? usText : au);

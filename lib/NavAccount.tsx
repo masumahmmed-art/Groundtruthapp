@@ -22,7 +22,7 @@ export function NavAccountButtons({ tryHref }: { tryHref: string }) {
   if (useSignedIn()) {
     return (
       <Link href="/dashboard" className="btn btn-primary btn-sm">
-        My projects
+        Projects
       </Link>
     );
   }
@@ -39,5 +39,5 @@ export function NavAccountButtons({ tryHref }: { tryHref: string }) {
 }
 
 export function NavAccountMenuLink() {
-  return useSignedIn() ? <Link href="/dashboard">My projects</Link> : <Link href="/login">Log in</Link>;
+  return useSignedIn() ? <Link href="/dashboard">Projects</Link> : <Link href="/login">Log in</Link>;
 }
